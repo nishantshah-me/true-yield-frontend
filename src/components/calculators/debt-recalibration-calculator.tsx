@@ -8,11 +8,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
@@ -255,10 +256,11 @@ export function DebtRecalibrationCalculator() {
         ))}
       </div>
 
-      <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogHeader>
-          <DialogTitle>Add Liability</DialogTitle>
-        </DialogHeader>
+      <Sheet open={addOpen} onOpenChange={setAddOpen}>
+        <SheetContent side="right" className="w-full overflow-y-auto p-6 gap-0 sm:max-w-lg">
+          <SheetHeader className="p-0 pb-4 pr-6">
+            <SheetTitle>Add Liability</SheetTitle>
+          </SheetHeader>
         <form onSubmit={handleAdd} className="space-y-3">
           <div className="space-y-1">
             <Label>Loan Name</Label>
@@ -304,12 +306,13 @@ export function DebtRecalibrationCalculator() {
               <Input type="number" className="font-mono" value={form.monthly_emi} onChange={(e) => setForm({ ...form, monthly_emi: Number(e.target.value) })} />
             </div>
           </div>
-          <DialogFooter>
+          <SheetFooter className="mt-6 flex-row justify-end gap-2 p-0">
             <Button type="button" variant="ghost" onClick={() => setAddOpen(false)}>Cancel</Button>
             <Button type="submit">Add Liability</Button>
-          </DialogFooter>
+          </SheetFooter>
         </form>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

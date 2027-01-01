@@ -6,18 +6,28 @@ import { usePathname, useRouter } from "next/navigation";
 import { Lock, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 
-import { AppSidebar, PORTAL_NAV_ITEMS } from "@/components/app-sidebar";
+import { AlertsBell } from "@/components/alerts-bell";
+import { AppSidebar, findActivePortalNav } from "@/components/app-sidebar";
 import { useAuth } from "@/components/auth-provider";
 import { useBlueprint } from "@/components/blueprint-provider";
 import { ClientSignInModal } from "@/components/client-signin-modal";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -42,10 +52,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     equity_hurdle_pct: 15.0,
   });
 
-  const isStockDetail = pathname.startsWith("/value-investing");
-  const activeItem = isStockDetail
-    ? { href: "/value-investing", label: "Stock Detail", module: "Mod 1" }
-    : PORTAL_NAV_ITEMS.find((item) => item.href === pathname);
+  const activeNav = findActivePortalNav(pathname);
+  const activeItem = activeNav?.item;
 
   const handleLogout = async () => {
     await logout();
@@ -117,42 +125,68 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
       />
 
       <SidebarInset>
-        <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center justify-between gap-2 border-b bg-background/95 px-4 backdrop-blur-sm no-print">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-background/95 px-4 backdrop-blur-sm no-print">
           <div className="flex items-center gap-2 min-w-0">
             <SidebarTrigger className="-ml-1" />
-            <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
-            <span className="truncate text-sm font-semibold">
-              {activeItem?.label ?? "TrueYield OS"}
-            </span>
+            <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
+            <Breadcrumb>
+              <BreadcrumbList>
+                <BreadcrumbItem className="hidden md:block">
+                  <BreadcrumbLink asChild>
+                    <Link href="/dashboard">
+                      {activeNav?.groupTitle ?? "TrueYield OS"}
+                    </Link>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                {activeNav?.parentLabel && (
+                  <>
+                    <BreadcrumbSeparator className="hidden md:block" />
+                    <BreadcrumbItem className="hidden md:block">
+                      <span>{activeNav.parentLabel}</span>
+                    </BreadcrumbItem>
+                  </>
+                )}
+                <BreadcrumbSeparator className="hidden md:block" />
+                <BreadcrumbItem>
+                  <BreadcrumbPage className="font-medium">
+                    {activeItem?.label ?? "TrueYield OS"}
+                  </BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
             {activeItem && (
-              <span className="hidden font-mono text-[10px] text-muted-foreground sm:inline">
+              <span className="hidden rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">
                 {activeItem.module}
               </span>
             )}
           </div>
-          <Button
-            type="button"
-            variant={blueprintOn ? "default" : "outline"}
-            size="sm"
-            className="h-7 px-2.5 text-xs md:hidden"
-            onClick={toggleBlueprint}
-            aria-label="Toggle Blueprint Mode"
-          >
-            <SlidersHorizontal className="size-3.5" />
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            <AlertsBell />
+            <Button
+              type="button"
+              variant={blueprintOn ? "default" : "outline"}
+              size="sm"
+              className="h-7 px-2.5 text-xs md:hidden"
+              onClick={toggleBlueprint}
+              aria-label="Toggle Blueprint Mode"
+            >
+              <SlidersHorizontal className="size-3.5" />
+            </Button>
+          </div>
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">{children}</main>
       </SidebarInset>
 
-      {/* Advisor Offline Client Provisioning Modal */}
-      <Dialog open={provisionOpen} onOpenChange={setProvisionOpen}>
-        <DialogHeader>
-          <DialogTitle>Provision Client Account (Offline Onboarding)</DialogTitle>
-          <DialogDescription>
-            Create a private Tier-2 portal account for a client after an offline advisory session.
-          </DialogDescription>
-        </DialogHeader>
+      {/* Advisor Offline Client Provisioning Sheet */}
+      <Sheet open={provisionOpen} onOpenChange={setProvisionOpen}>
+        <SheetContent side="right" className="w-full overflow-y-auto p-6 gap-0 sm:max-w-lg">
+          <SheetHeader className="p-0 pb-4 pr-6">
+            <SheetTitle>Provision Client Account (Offline Onboarding)</SheetTitle>
+            <SheetDescription>
+              Create a private Tier-2 portal account for a client after an offline advisory session.
+            </SheetDescription>
+          </SheetHeader>
         <form onSubmit={handleProvisionClient} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
@@ -217,14 +251,15 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
               />
             </div>
           </div>
-          <DialogFooter>
+          <SheetFooter className="mt-6 flex-row justify-end gap-2 p-0">
             <Button type="button" variant="ghost" onClick={() => setProvisionOpen(false)}>
               Cancel
             </Button>
             <Button type="submit">Create Provisioned Account</Button>
-          </DialogFooter>
+          </SheetFooter>
         </form>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </SidebarProvider>
   );
 }

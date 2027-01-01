@@ -2,8 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowUpRight, Plus, Star, Trash2 } from "lucide-react";
+import { ArrowUpRight, Gauge, Landmark, Percent, Plus, Star, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
+
+import { KpiCard } from "@/components/kpi-card";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,12 +17,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -156,6 +159,11 @@ export function AssetClassLedger({
       ? visibleHoldings.reduce((sum, h) => sum + h.current_value * h.net_xirr_pct, 0) / visibleValue
       : 0;
   const visibleFeeDrag = visibleHoldings.reduce((sum, h) => sum + h.annual_fee_drag, 0);
+  const visibleGainPct = visibleInvested > 0 ? (visibleGain / visibleInvested) * 100 : 0;
+  const fdFloorPct = data?.fd_benchmark_pct ?? 7.0;
+  const benchmarkPct = data?.benchmark_pct ?? data?.equity_hurdle_pct ?? 14.0;
+  const spreadVsFdBps = Math.round((visibleWeightedXirr - fdFloorPct) * 100);
+  const expenseDragPct = visibleValue > 0 ? (visibleFeeDrag / visibleValue) * 100 : 0;
 
   const openAddDialog = (presetClass?: string) => {
     const opt = classes.find((c) => c.value === presetClass) ?? defaultOpt;
@@ -232,9 +240,9 @@ export function AssetClassLedger({
           </div>
           <Skeleton className="h-9 w-32" />
         </div>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-24 rounded-xl" />
+            <Skeleton key={i} className="h-[146px] rounded-2xl" />
           ))}
         </div>
         <Skeleton className="h-64 rounded-xl" />
@@ -286,59 +294,68 @@ export function AssetClassLedger({
       )}
 
       {/* Summary KPIs */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Card className="py-4 shadow-xs">
-          <CardContent className="space-y-1">
-            <p className="text-xs text-muted-foreground">Current Value</p>
-            <p className="font-mono text-xl font-bold tabular-nums">
-              {formatINR(visibleValue, true)}
-            </p>
-            <p className="font-mono text-[11px] text-muted-foreground">
-              {visibleHoldings.length} {visibleHoldings.length === 1 ? "holding" : "holdings"}
-            </p>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard
+          label="Current Value"
+          icon={<Wallet />}
+          value={formatINR(visibleValue, true)}
+          badge={
+            visibleInvested > 0
+              ? {
+                  text: formatPct(Math.abs(visibleGainPct), 1),
+                  tone: visibleGain >= 0 ? "positive" : "negative",
+                  direction: visibleGain >= 0 ? "up" : "down",
+                }
+              : undefined
+          }
+          subtitle={`Across ${visibleHoldings.length} ${visibleHoldings.length === 1 ? "holding" : "holdings"}`}
+        />
 
-        <Card className="py-4 shadow-xs">
-          <CardContent className="space-y-1">
-            <p className="text-xs text-muted-foreground">Invested Cost</p>
-            <p className="font-mono text-xl font-bold tabular-nums">
-              {formatINR(visibleInvested, true)}
-            </p>
-            <p
-              className={`font-mono text-[11px] tabular-nums ${
-                visibleGain >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
-              }`}
-            >
-              {visibleGain >= 0 ? "+" : ""}
-              {formatINR(visibleGain, true)} gain
-            </p>
-          </CardContent>
-        </Card>
+        <KpiCard
+          label="Invested Cost"
+          icon={<Landmark />}
+          value={formatINR(visibleInvested, true)}
+          badge={
+            visibleInvested > 0
+              ? {
+                  text: `${visibleGain >= 0 ? "+" : ""}${formatINR(visibleGain, true)}`,
+                  tone: visibleGain >= 0 ? "positive" : "negative",
+                }
+              : undefined
+          }
+          subtitle="Total deployed capital"
+        />
 
-        <Card className="py-4 shadow-xs">
-          <CardContent className="space-y-1">
-            <p className="text-xs text-muted-foreground">Weighted Net XIRR</p>
-            <p className="font-mono text-xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
-              {formatPct(visibleWeightedXirr)}
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              FD floor: {formatPct(data?.fd_benchmark_pct ?? 7.0, 1)}
-            </p>
-          </CardContent>
-        </Card>
+        <KpiCard
+          label="Weighted Net XIRR"
+          icon={<Gauge />}
+          value={formatPct(visibleWeightedXirr)}
+          badge={
+            visibleValue > 0
+              ? {
+                  text: `${Math.abs(spreadVsFdBps)} bps`,
+                  tone: spreadVsFdBps >= 0 ? "positive" : "negative",
+                  direction: spreadVsFdBps >= 0 ? "up" : "down",
+                }
+              : undefined
+          }
+          subtitle={`Compared to ${formatPct(fdFloorPct, 1)} FD floor`}
+        />
 
-        <Card className="py-4 shadow-xs">
-          <CardContent className="space-y-1">
-            <p className="text-xs text-muted-foreground">Annual Expense Drag</p>
-            <p className="font-mono text-xl font-bold tabular-nums text-[#c35b3f]">
-              {formatINR(visibleFeeDrag, true)}/yr
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              Benchmark: {formatPct(data?.benchmark_pct ?? data?.equity_hurdle_pct ?? 14.0, 1)}
-            </p>
-          </CardContent>
-        </Card>
+        <KpiCard
+          label="Annual Expense Drag"
+          icon={<Percent />}
+          value={formatINR(visibleFeeDrag, true)}
+          badge={
+            visibleValue > 0
+              ? {
+                  text: formatPct(expenseDragPct, 2),
+                  tone: expenseDragPct > 0 ? "negative" : "neutral",
+                }
+              : undefined
+          }
+          subtitle={`Benchmark ${formatPct(benchmarkPct, 1)} per year`}
+        />
       </div>
 
       {/* Optional sub-category breakdown cards (e.g., PPF, NPS, Insurance Policy, Other) */}
@@ -523,14 +540,15 @@ export function AssetClassLedger({
         </CardContent>
       </Card>
 
-      {/* Add Holding Dialog */}
-      <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogHeader>
-          <DialogTitle>{addLabel}</DialogTitle>
-          <DialogDescription>
-            Automatically reflects on your Balance Sheet, Asset Allocation chart, and Net Worth.
-          </DialogDescription>
-        </DialogHeader>
+      {/* Add Holding Sheet */}
+      <Sheet open={addOpen} onOpenChange={setAddOpen}>
+        <SheetContent side="right" className="w-full overflow-y-auto p-6 gap-0 sm:max-w-lg">
+          <SheetHeader className="p-0 pb-4 pr-6">
+            <SheetTitle>{addLabel}</SheetTitle>
+            <SheetDescription>
+              Automatically reflects on your Balance Sheet, Asset Allocation chart, and Net Worth.
+            </SheetDescription>
+          </SheetHeader>
         <form onSubmit={handleAdd} className="space-y-3">
           <div className="space-y-1">
             <Label htmlFor="ledger-name">Name</Label>
@@ -661,16 +679,17 @@ export function AssetClassLedger({
             />
           </div>
 
-          <DialogFooter>
+          <SheetFooter className="mt-6 flex-row justify-end gap-2 p-0">
             <Button type="button" variant="ghost" onClick={() => setAddOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" disabled={saving}>
               {saving ? "Adding..." : addLabel}
             </Button>
-          </DialogFooter>
+          </SheetFooter>
         </form>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

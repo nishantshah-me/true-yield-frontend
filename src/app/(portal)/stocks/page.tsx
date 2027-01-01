@@ -2,19 +2,33 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, Briefcase, Eye, Plus, Search, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  ArrowRight,
+  Briefcase,
+  Eye,
+  Plus,
+  Search,
+  ShieldCheck,
+  Target,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
 import { toast } from "sonner";
+
+import { KpiCard } from "@/components/kpi-card";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -245,46 +259,39 @@ export default function StocksPage() {
       </div>
 
       {/* Valuation Verdict Summary Cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Card className="py-4 border-l-4 border-l-emerald-700">
-          <CardContent className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">Undervalued — Buy</p>
-            <p className="font-mono text-2xl font-bold tabular-nums text-emerald-700">
-              {metrics.undervalued}
-            </p>
-            <p className="text-[11px] text-muted-foreground">Good to buy or keep</p>
-          </CardContent>
-        </Card>
-        <Card className="py-4 border-l-4 border-l-[#ca9b4b]">
-          <CardContent className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">Fair Value — Hold</p>
-            <p className="font-mono text-2xl font-bold tabular-nums text-[#8a6523] dark:text-[#e5c07b]">
-              {metrics.fairValue}
-            </p>
-            <p className="text-[11px] text-muted-foreground">Hold owned / wait on watchlist</p>
-          </CardContent>
-        </Card>
-        <Card className="py-4 border-l-4 border-l-[#c35b3f]">
-          <CardContent className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">Overvalued — Sell</p>
-            <p className="font-mono text-2xl font-bold tabular-nums text-[#c35b3f]">
-              {metrics.overvalued}
-            </p>
-            <p className="text-[11px] text-muted-foreground">Consider selling / avoid</p>
-          </CardContent>
-        </Card>
-        <Card className="py-4">
-          <CardContent className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">Portfolio / Watchlist</p>
-            <p className="font-mono text-2xl font-bold tabular-nums">
-              {metrics.portfolio} <span className="text-muted-foreground font-normal">/</span>{" "}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard
+          label="Undervalued — Buy"
+          icon={<TrendingUp />}
+          value={metrics.undervalued}
+          badge={{ text: "Buy", tone: "positive" }}
+          subtitle="Good to buy or keep"
+        />
+        <KpiCard
+          label="Fair Value — Hold"
+          icon={<Target />}
+          value={metrics.fairValue}
+          badge={{ text: "Hold", tone: "warning" }}
+          subtitle="Hold owned / wait on watchlist"
+        />
+        <KpiCard
+          label="Overvalued — Sell"
+          icon={<TrendingDown />}
+          value={metrics.overvalued}
+          badge={{ text: "Sell", tone: "negative" }}
+          subtitle="Consider selling / avoid"
+        />
+        <KpiCard
+          label="Portfolio / Watchlist"
+          icon={<Briefcase />}
+          value={
+            <>
+              {metrics.portfolio} <span className="text-muted-foreground">/</span>{" "}
               {metrics.watchlist}
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              {metrics.inCircle} in Circle of Competence
-            </p>
-          </CardContent>
-        </Card>
+            </>
+          }
+          subtitle={`${metrics.inCircle} in Circle of Competence`}
+        />
       </div>
 
       {/* Filter Bar */}
@@ -530,17 +537,18 @@ export default function StocksPage() {
         </CardContent>
       </Card>
 
-      {/* Add Stock Dialog — Portfolio or Watchlist, NO Buying Price */}
-      <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogHeader>
-          <DialogTitle>
-            {form.status === "Invested" ? "Add Stock to Portfolio" : "Add Stock to Watchlist"}
-          </DialogTitle>
-          <DialogDescription>
-            No buying price required. We only check whether it makes sense to keep, buy, or sell
-            based on today&apos;s price and the future of the business.
-          </DialogDescription>
-        </DialogHeader>
+      {/* Add Stock Sheet — Portfolio or Watchlist, NO Buying Price */}
+      <Sheet open={addOpen} onOpenChange={setAddOpen}>
+        <SheetContent side="right" className="w-full overflow-y-auto p-6 gap-0 sm:max-w-xl">
+          <SheetHeader className="p-0 pb-4 pr-6">
+            <SheetTitle>
+              {form.status === "Invested" ? "Add Stock to Portfolio" : "Add Stock to Watchlist"}
+            </SheetTitle>
+            <SheetDescription>
+              No buying price required. We only check whether it makes sense to keep, buy, or sell
+              based on today&apos;s price and the future of the business.
+            </SheetDescription>
+          </SheetHeader>
         <form onSubmit={handleAddStock} className="space-y-3">
           {/* Two-way mode toggle */}
           <div className="grid grid-cols-2 gap-2 rounded-lg border bg-muted/40 p-1">
@@ -758,7 +766,7 @@ export default function StocksPage() {
             />
           </div>
 
-          <DialogFooter>
+          <SheetFooter className="mt-6 flex-row justify-end gap-2 p-0">
             <Button type="button" variant="ghost" onClick={() => setAddOpen(false)}>
               Cancel
             </Button>
@@ -769,9 +777,10 @@ export default function StocksPage() {
                   ? "Add to Portfolio"
                   : "Add to Watchlist"}
             </Button>
-          </DialogFooter>
+          </SheetFooter>
         </form>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

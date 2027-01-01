@@ -703,10 +703,10 @@ export function FDLitmusEngine({ portalMode = false, onFindingSaved }: FDLitmusE
                       {formatPct(result.product_xirr_pct)}
                     </span>
                   </div>
-                  <div className="h-6 w-full overflow-hidden rounded-md bg-secondary">
+                  <div className="h-7 w-full overflow-hidden rounded-[10px] bg-[#edf0ee] dark:bg-muted/70">
                     <div
-                      className={`h-full rounded-md transition-all duration-300 ${
-                        result.passed ? "bg-emerald-700" : "bg-[#c35b3f]"
+                      className={`h-full rounded-[10px] transition-all duration-300 ${
+                        result.passed ? "bg-[#247958]" : "bg-[#c93b3b]"
                       }`}
                       style={{ width: `${prodPctWidth}%` }}
                     />
@@ -721,9 +721,9 @@ export function FDLitmusEngine({ portalMode = false, onFindingSaved }: FDLitmusE
                       {formatPct(result.effective_fd_rate_pct)}
                     </span>
                   </div>
-                  <div className="h-6 w-full overflow-hidden rounded-md bg-secondary">
+                  <div className="h-7 w-full overflow-hidden rounded-[10px] bg-[#edf0ee] dark:bg-muted/70">
                     <div
-                      className="h-full rounded-md bg-primary transition-all duration-300"
+                      className="h-full rounded-[10px] bg-[#8db8a4] transition-all duration-300"
                       style={{ width: `${fdPctWidth}%` }}
                     />
                   </div>

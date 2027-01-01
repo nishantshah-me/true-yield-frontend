@@ -44,6 +44,10 @@ export interface ClientProfile {
   fd_benchmark_pct: number;
   equity_hurdle_pct: number;
   surplus_cash: number;
+  notification_phone: string;
+  notification_email: string;
+  sms_notifications_enabled: boolean;
+  email_notifications_enabled: boolean;
   advisor_notes: string;
 }
 
@@ -566,6 +570,10 @@ export const api = {
     tax_bracket_pct?: number;
     surplus_cash?: number;
     risk_profile?: string;
+    notification_phone?: string;
+    notification_email?: string;
+    sms_notifications_enabled?: boolean;
+    email_notifications_enabled?: boolean;
     advisor_notes?: string;
   }) =>
     apiRequest<ClientProfile>("/api/v1/auth/profile", {
@@ -706,6 +714,10 @@ export const api = {
 
   // Module 4: Debt
   listLiabilities: () => apiRequest<DebtResponse>("/api/v1/debt/liabilities"),
+  listLiabilitiesByTypes: (loanTypes: string[]) =>
+    apiRequest<DebtResponse>(
+      `/api/v1/debt/liabilities?loan_types=${encodeURIComponent(loanTypes.join(","))}`
+    ),
   simulateDebtWaterfall: (payload: { surplus_cash: number; tax_bracket_pct?: number }) =>
     apiRequest<DebtResponse>("/api/v1/debt/waterfall", {
       method: "POST",
@@ -714,6 +726,11 @@ export const api = {
   createLiability: (payload: Record<string, unknown>) =>
     apiRequest("/api/v1/debt/liabilities", {
       method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateLiability: (id: number, payload: Record<string, unknown>) =>
+    apiRequest(`/api/v1/debt/liabilities/${id}`, {
+      method: "PATCH",
       body: JSON.stringify(payload),
     }),
   deleteLiability: (id: number) =>

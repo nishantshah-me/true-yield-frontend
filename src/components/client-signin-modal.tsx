@@ -8,12 +8,13 @@ import { toast } from "sonner";
 import { useAuth } from "@/components/auth-provider";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -45,18 +46,19 @@ export function ClientSignInModal({ open, onOpenChange }: ClientSignInModalProps
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogHeader>
-        <div className="mb-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-medium text-primary">
-          <Lock className="size-3" />
-          Private Advisory Portal
-        </div>
-        <DialogTitle>Offline-Provisioned Client Sign-In</DialogTitle>
-        <DialogDescription>
-          TrueYield OS has no public registration or self-signup flow. Accounts are provisioned
-          directly by your advisor after an offline portfolio onboarding session.
-        </DialogDescription>
-      </DialogHeader>
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="w-full overflow-y-auto p-6 gap-0 sm:max-w-md">
+        <SheetHeader className="p-0 pb-4 pr-6">
+          <div className="mb-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-medium text-primary">
+            <Lock className="size-3" />
+            Private Advisory Portal
+          </div>
+          <SheetTitle>Offline-Provisioned Client Sign-In</SheetTitle>
+          <SheetDescription>
+            TrueYield OS has no public registration or self-signup flow. Accounts are provisioned
+            directly by your advisor after an offline portfolio onboarding session.
+          </SheetDescription>
+        </SheetHeader>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
@@ -113,7 +115,7 @@ export function ClientSignInModal({ open, onOpenChange }: ClientSignInModalProps
           </div>
         </div>
 
-        <DialogFooter>
+        <SheetFooter className="mt-6 flex-row justify-end gap-2 p-0">
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
@@ -121,8 +123,9 @@ export function ClientSignInModal({ open, onOpenChange }: ClientSignInModalProps
             <ShieldCheck className="size-4" />
             {submitting ? "Signing in..." : "Enter Client Portal"}
           </Button>
-        </DialogFooter>
+        </SheetFooter>
       </form>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }

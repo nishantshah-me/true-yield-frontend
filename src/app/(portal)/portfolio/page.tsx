@@ -1,19 +1,22 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Star, Trash2 } from "lucide-react";
+import { AlertTriangle, Gauge, Percent, Plus, Star, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
+
+import { KpiCard } from "@/components/kpi-card";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -114,50 +117,80 @@ export default function PortfolioPage() {
         </Button>
       </div>
 
-      {data && (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Card className="py-4">
-            <CardContent className="space-y-1">
-              <p className="text-xs text-muted-foreground">Filtered Corpus</p>
-              <p className="font-mono text-xl font-bold tabular-nums">
-                {formatINR(data.summary.total_current_value, true)}
-              </p>
-              <p className="font-mono text-[11px] text-muted-foreground">
-                Invested {formatINR(data.summary.total_invested, true)}
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="py-4">
-            <CardContent className="space-y-1">
-              <p className="text-xs text-muted-foreground">Weighted Net XIRR</p>
-              <p className="font-mono text-xl font-bold tabular-nums text-emerald-700">
-                {formatPct(data.summary.weighted_net_xirr_pct)}
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                Benchmark: {data.benchmark_pct ?? data.equity_hurdle_pct}%
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="py-4">
-            <CardContent className="space-y-1">
-              <p className="text-xs text-muted-foreground">Annual Expense Drag</p>
-              <p className="font-mono text-xl font-bold tabular-nums text-[#c35b3f]">
-                {formatINR(data.summary.total_annual_fee_drag, true)}/yr
-              </p>
-              <p className="text-[11px] text-muted-foreground">Across regular plans &amp; fees</p>
-            </CardContent>
-          </Card>
-          <Card className="py-4">
-            <CardContent className="space-y-1">
-              <p className="text-xs text-muted-foreground">Below Benchmark</p>
-              <p className="font-mono text-xl font-bold tabular-nums text-[#c35b3f]">
-                {data.summary.below_benchmark_count ?? data.summary.failing_fd_count}
-              </p>
-              <p className="text-[11px] text-muted-foreground">Flagged for exit review</p>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+      {data && (() => {
+        const corpusGain = data.summary.total_current_value - data.summary.total_invested;
+        const corpusGainPct =
+          data.summary.total_invested > 0
+            ? (corpusGain / data.summary.total_invested) * 100
+            : 0;
+        const benchmarkPct = data.benchmark_pct ?? data.equity_hurdle_pct;
+        const spreadBps = Math.round((data.summary.weighted_net_xirr_pct - benchmarkPct) * 100);
+        const dragPct =
+          data.summary.total_current_value > 0
+            ? (data.summary.total_annual_fee_drag / data.summary.total_current_value) * 100
+            : 0;
+        const belowCount = data.summary.below_benchmark_count ?? data.summary.failing_fd_count;
+
+        return (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <KpiCard
+              label="Filtered Corpus"
+              icon={<Wallet />}
+              value={formatINR(data.summary.total_current_value, true)}
+              badge={
+                data.summary.total_invested > 0
+                  ? {
+                      text: formatPct(Math.abs(corpusGainPct), 1),
+                      tone: corpusGain >= 0 ? "positive" : "negative",
+                      direction: corpusGain >= 0 ? "up" : "down",
+                    }
+                  : undefined
+              }
+              subtitle={`Compared to ${formatINR(data.summary.total_invested, true)} invested`}
+            />
+            <KpiCard
+              label="Weighted Net XIRR"
+              icon={<Gauge />}
+              value={formatPct(data.summary.weighted_net_xirr_pct)}
+              badge={
+                data.summary.total_current_value > 0
+                  ? {
+                      text: `${Math.abs(spreadBps)} bps`,
+                      tone: spreadBps >= 0 ? "positive" : "negative",
+                      direction: spreadBps >= 0 ? "up" : "down",
+                    }
+                  : undefined
+              }
+              subtitle={`Compared to ${formatPct(benchmarkPct, 1)} benchmark`}
+            />
+            <KpiCard
+              label="Annual Expense Drag"
+              icon={<Percent />}
+              value={formatINR(data.summary.total_annual_fee_drag, true)}
+              badge={
+                data.summary.total_current_value > 0
+                  ? {
+                      text: formatPct(dragPct, 2),
+                      tone: dragPct > 0 ? "negative" : "neutral",
+                    }
+                  : undefined
+              }
+              subtitle="Across regular plans & fees"
+            />
+            <KpiCard
+              label="Below Benchmark"
+              icon={<AlertTriangle />}
+              value={belowCount}
+              badge={
+                belowCount > 0
+                  ? { text: "Review", tone: "negative" }
+                  : { text: "Clear", tone: "positive" }
+              }
+              subtitle="Flagged for exit review"
+            />
+          </div>
+        );
+      })()}
 
       {/* Category Filter Pills */}
       <div className="flex flex-wrap gap-2">
@@ -273,13 +306,14 @@ export default function PortfolioPage() {
         </CardContent>
       </Card>
 
-      <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogHeader>
-          <DialogTitle>Add Portfolio Holding / Policy</DialogTitle>
-          <DialogDescription>
-            Automatically checks against your configured benchmark and computes 1–5★ TrueYield rating.
-          </DialogDescription>
-        </DialogHeader>
+      <Sheet open={addOpen} onOpenChange={setAddOpen}>
+        <SheetContent side="right" className="w-full overflow-y-auto p-6 gap-0 sm:max-w-lg">
+          <SheetHeader className="p-0 pb-4 pr-6">
+            <SheetTitle>Add Portfolio Holding / Policy</SheetTitle>
+            <SheetDescription>
+              Automatically checks against your configured benchmark and computes 1–5★ TrueYield rating.
+            </SheetDescription>
+          </SheetHeader>
         <form onSubmit={handleAdd} className="space-y-3">
           <div className="space-y-1">
             <Label>Name</Label>
@@ -362,12 +396,13 @@ export default function PortfolioPage() {
               />
             </div>
           </div>
-          <DialogFooter>
+          <SheetFooter className="mt-6 flex-row justify-end gap-2 p-0">
             <Button type="button" variant="ghost" onClick={() => setAddOpen(false)}>Cancel</Button>
             <Button type="submit">Add &amp; Rate Holding</Button>
-          </DialogFooter>
+          </SheetFooter>
         </form>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

@@ -1,19 +1,26 @@
 "use client";
 
 import * as React from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Coins, Pencil, PieChart, Plus, Scale, Trash2, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
+
+import {
+  EMERALD_BAR_RAMP,
+  HorizontalBarChartCard,
+} from "@/components/horizontal-bar-chart-card";
+import { KpiCard } from "@/components/kpi-card";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -242,118 +249,74 @@ export default function GoldPage() {
 
       {/* KPI Summary Cards */}
       {data && (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Card className="py-4">
-            <CardContent className="space-y-1">
-              <p className="text-xs text-muted-foreground">
-                {selectedType === "All" ? "Total Gold Value" : `${selectedType} Value`}
-              </p>
-              <p className="font-mono text-xl font-bold tabular-nums">
-                {formatINR(data.summary.total_current_value, true)}
-              </p>
-              <p className="font-mono text-[11px] text-muted-foreground">
-                Cost {formatINR(data.summary.total_invested, true)}
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="py-4">
-            <CardContent className="space-y-1">
-              <p className="text-xs text-muted-foreground">Recorded Weight</p>
-              <p className="font-mono text-xl font-bold tabular-nums">
-                {formatGrams(data.summary.total_weight_grams)}
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                {data.summary.total_count} {data.summary.total_count === 1 ? "entry" : "entries"}
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="py-4">
-            <CardContent className="space-y-1">
-              <p className="text-xs text-muted-foreground">Unrealized Gain / Loss</p>
-              <p
-                className={`font-mono text-xl font-bold tabular-nums ${
-                  data.summary.total_gain >= 0 ? "text-emerald-700" : "text-[#c35b3f]"
-                }`}
-              >
-                {data.summary.total_gain >= 0 ? "+" : ""}
-                {formatINR(data.summary.total_gain, true)}
-              </p>
-              <p className="font-mono text-[11px] text-muted-foreground">
-                {data.summary.total_invested > 0
-                  ? `${data.summary.gain_pct >= 0 ? "+" : ""}${formatPct(data.summary.gain_pct)}`
-                  : "No cost basis recorded"}
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="py-4">
-            <CardContent className="space-y-1">
-              <p className="text-xs text-muted-foreground">Share of Total Assets</p>
-              <p className="font-mono text-xl font-bold tabular-nums text-[#a87e34]">
-                {formatPct(data.summary.share_of_total_assets_pct)}
-              </p>
-              <p className="font-mono text-[11px] text-muted-foreground">
-                of {formatINR(data.summary.total_assets_all, true)}
-              </p>
-            </CardContent>
-          </Card>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <KpiCard
+            label={selectedType === "All" ? "Total Gold Value" : `${selectedType} Value`}
+            icon={<Coins />}
+            value={formatINR(data.summary.total_current_value, true)}
+            subtitle={`Compared to ${formatINR(data.summary.total_invested, true)} cost`}
+          />
+          <KpiCard
+            label="Recorded Weight"
+            icon={<Scale />}
+            value={formatGrams(data.summary.total_weight_grams)}
+            badge={{
+              text: `${data.summary.total_count} ${data.summary.total_count === 1 ? "entry" : "entries"}`,
+              tone: "neutral",
+            }}
+            subtitle="Across recorded gold holdings"
+          />
+          <KpiCard
+            label="Unrealized Gain / Loss"
+            icon={<TrendingUp />}
+            value={`${data.summary.total_gain >= 0 ? "+" : ""}${formatINR(data.summary.total_gain, true)}`}
+            badge={
+              data.summary.total_invested > 0
+                ? {
+                    text: formatPct(Math.abs(data.summary.gain_pct)),
+                    tone: data.summary.total_gain >= 0 ? "positive" : "negative",
+                    direction: data.summary.total_gain >= 0 ? "up" : "down",
+                  }
+                : undefined
+            }
+            subtitle={
+              data.summary.total_invested > 0
+                ? "Compared to cost basis"
+                : "No cost basis recorded"
+            }
+          />
+          <KpiCard
+            label="Share of Total Assets"
+            icon={<PieChart />}
+            value={formatPct(data.summary.share_of_total_assets_pct)}
+            subtitle={`Of ${formatINR(data.summary.total_assets_all, true)} total assets`}
+          />
         </div>
       )}
 
       {/* Breakdown Bar across all Gold Types */}
       {data && data.summary.by_type.length > 0 && (
-        <Card className="py-4">
-          <CardHeader className="pb-2 pt-0">
-            <CardTitle className="text-sm">Gold Allocation Breakdown</CardTitle>
-            <CardDescription className="text-xs">
-              Distribution across all recorded gold categories (total{" "}
-              {formatINR(data.summary.all_gold_value, true)})
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3 pb-0">
-            <div className="flex h-3 w-full overflow-hidden rounded-full bg-muted">
-              {data.summary.by_type.map((row) => (
-                <button
-                  key={row.gold_type}
-                  type="button"
-                  title={`${row.gold_type}: ${formatINR(row.current_value, true)} (${row.share_pct}%)`}
-                  onClick={() =>
-                    setSelectedType(selectedType === row.gold_type ? "All" : row.gold_type)
-                  }
-                  className="h-full cursor-pointer transition-opacity hover:opacity-85"
-                  style={{
-                    width: `${row.share_pct}%`,
-                    backgroundColor: TYPE_COLORS[row.gold_type] ?? "#8c938c",
-                  }}
-                />
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs">
-              {data.summary.by_type.map((row) => (
-                <button
-                  key={row.gold_type}
-                  type="button"
-                  onClick={() =>
-                    setSelectedType(selectedType === row.gold_type ? "All" : row.gold_type)
-                  }
-                  className={`flex cursor-pointer items-center gap-2 transition-opacity ${
-                    selectedType !== "All" && selectedType !== row.gold_type
-                      ? "opacity-45"
-                      : "opacity-100"
-                  }`}
-                >
-                  <span
-                    className="inline-block size-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: TYPE_COLORS[row.gold_type] ?? "#8c938c" }}
-                  />
-                  <span className="font-medium">{row.gold_type}</span>
-                  <span className="font-mono tabular-nums text-muted-foreground">
-                    {formatINR(row.current_value, true)} ({row.share_pct}%)
-                  </span>
-                </button>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+        <HorizontalBarChartCard
+          icon={<PieChart />}
+          title="Gold Allocation Breakdown"
+          subtitle="Distribution across all recorded gold categories (click any row to filter)"
+          palette={EMERALD_BAR_RAMP}
+          scale="max"
+          items={data.summary.by_type.map((row) => ({
+            id: row.gold_type,
+            label: row.gold_type,
+            value: row.current_value,
+            valueText: formatINR(row.current_value, true),
+            pctText: `${row.share_pct.toFixed(0)}%`,
+            title: `${row.gold_type}: ${formatINR(row.current_value, true)} (${row.share_pct}%)`,
+            onClick: () =>
+              setSelectedType(selectedType === row.gold_type ? "All" : row.gold_type),
+          }))}
+          footerLabel="Total recorded gold"
+          footerValue={`${formatINR(data.summary.all_gold_value, true)} · ${data.summary.by_type.length} ${
+            data.summary.by_type.length === 1 ? "category" : "categories"
+          }`}
+        />
       )}
 
       {/* Category Filter Pills */}
@@ -525,15 +488,16 @@ export default function GoldPage() {
         </CardContent>
       </Card>
 
-      {/* Add / Edit Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogHeader>
-          <DialogTitle>{editingId !== null ? "Edit Gold Holding" : "Add Gold Holding"}</DialogTitle>
-          <DialogDescription>
-            Record details for Total Assets tracking. Balance sheet bucket:{" "}
-            <span className="font-medium text-foreground">{getBucketLabel(form.gold_type)}</span>.
-          </DialogDescription>
-        </DialogHeader>
+      {/* Add / Edit Sheet */}
+      <Sheet open={dialogOpen} onOpenChange={setDialogOpen}>
+        <SheetContent side="right" className="w-full overflow-y-auto p-6 gap-0 sm:max-w-lg">
+          <SheetHeader className="p-0 pb-4 pr-6">
+            <SheetTitle>{editingId !== null ? "Edit Gold Holding" : "Add Gold Holding"}</SheetTitle>
+            <SheetDescription>
+              Record details for Total Assets tracking. Balance sheet bucket:{" "}
+              <span className="font-medium text-foreground">{getBucketLabel(form.gold_type)}</span>.
+            </SheetDescription>
+          </SheetHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="space-y-1">
             <Label htmlFor="gold-name">Asset Name</Label>
@@ -652,16 +616,17 @@ export default function GoldPage() {
             />
           </div>
 
-          <DialogFooter>
+          <SheetFooter className="mt-6 flex-row justify-end gap-2 p-0">
             <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" disabled={saving}>
               {saving ? "Saving..." : editingId !== null ? "Save Changes" : "Add Gold Holding"}
             </Button>
-          </DialogFooter>
+          </SheetFooter>
         </form>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
