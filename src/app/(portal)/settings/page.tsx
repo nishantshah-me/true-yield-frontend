@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Bell, CheckCircle2, Mail, MessageSquare, Save, Settings, Target } from "lucide-react";
+import { Bell, CheckCircle2, KeyRound, Mail, MessageSquare, Save, Settings, Target } from "lucide-react";
 import { toast } from "sonner";
 
+import { AccountsVaultTab } from "@/components/accounts-vault-tab";
 import { useAuth } from "@/components/auth-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,7 @@ import { api } from "@/lib/api";
 
 const BENCHMARK_PRESETS = [12, 14, 15, 18, 20, 25];
 
-type SettingsTab = "benchmark" | "mandate" | "notifications";
+type SettingsTab = "benchmark" | "mandate" | "notifications" | "accounts";
 
 const SETTINGS_TABS: {
   id: SettingsTab;
@@ -26,6 +27,7 @@ const SETTINGS_TABS: {
   { id: "benchmark", label: "Benchmark", icon: Target },
   { id: "mandate", label: "Mandate Defaults", icon: Settings },
   { id: "notifications", label: "Notifications", icon: Bell },
+  { id: "accounts", label: "Accounts & Vault", icon: KeyRound },
 ];
 
 export default function SettingsPage() {
@@ -45,6 +47,17 @@ export default function SettingsPage() {
   const [advisorNotes, setAdvisorNotes] = React.useState("");
 
   React.useEffect(() => {
+    if (typeof window !== "undefined") {
+      const tabParam = new URLSearchParams(window.location.search).get("tab");
+      if (
+        tabParam === "benchmark" ||
+        tabParam === "mandate" ||
+        tabParam === "notifications" ||
+        tabParam === "accounts"
+      ) {
+        setActiveTab(tabParam);
+      }
+    }
     api
       .getClientConfig()
       .then((cfg) => {
@@ -115,14 +128,15 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className={activeTab === "accounts" ? "max-w-5xl space-y-6" : "max-w-3xl space-y-6"}>
       <div>
         <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
           Portal Configuration {clientCode ? `· ${clientCode}` : ""}
         </p>
         <h1 className="text-2xl font-bold tracking-tight">Config &amp; Benchmark</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          Manage your target return benchmark, mandate defaults, and SMS/email alert preferences.
+          Manage your target return benchmark, mandate defaults, alert preferences, and encrypted
+          accounts vault.
         </p>
       </div>
 
@@ -159,6 +173,11 @@ export default function SettingsPage() {
         })}
       </div>
 
+      {activeTab === "accounts" ? (
+        <div role="tabpanel">
+          <AccountsVaultTab />
+        </div>
+      ) : (
       <form onSubmit={handleSave} className="space-y-5">
         {activeTab === "benchmark" && (
           <Card role="tabpanel" className="border-primary/20 shadow-xs">
@@ -376,6 +395,7 @@ export default function SettingsPage() {
           </Button>
         </div>
       </form>
+      )}
     </div>
   );
 }

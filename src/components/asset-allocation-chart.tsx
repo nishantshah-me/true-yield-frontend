@@ -25,6 +25,7 @@ type AllocationKey =
   | "mutualFunds"
   | "bonds"
   | "gold"
+  | "vehicles"
   | "cash"
   | "other";
 
@@ -62,6 +63,10 @@ const chartConfig = {
     label: "Gold",
     color: "#b8892a",
   },
+  vehicles: {
+    label: "Vehicles",
+    color: "#6d7d74",
+  },
   cash: {
     label: "Cash",
     color: "#4e7094",
@@ -93,11 +98,12 @@ const GOLD_CLASSES = new Set([
 const CASH_CLASSES = new Set(["Cash", "Fixed Deposit", "FD", "Liquid Fund"]);
 
 const CATEGORY_META: Record<AllocationKey, { label: string; href: string }> = {
-  realEstate: { label: "Real Estate", href: "/calculator?tab=real-estate" },
+  realEstate: { label: "Real Estate", href: "/properties" },
   mutualFunds: { label: "Mutual Funds", href: "/mutual-funds" },
   stocks: { label: "Stocks", href: "/stocks" },
   bonds: { label: "Bonds", href: "/bonds" },
   gold: { label: "Gold", href: "/gold" },
+  vehicles: { label: "Vehicles", href: "/vehicles" },
   cash: { label: "Cash", href: "/cash" },
   other: { label: "Others", href: "/others" },
 };
@@ -108,6 +114,7 @@ function classifyAsset(assetClass: string): AllocationKey {
   if (MUTUAL_FUND_CLASSES.has(assetClass)) return "mutualFunds";
   if (BOND_CLASSES.has(assetClass)) return "bonds";
   if (GOLD_CLASSES.has(assetClass)) return "gold";
+  if (assetClass === "Vehicles") return "vehicles";
   if (CASH_CLASSES.has(assetClass)) return "cash";
   return "other";
 }
@@ -128,6 +135,7 @@ export function AssetAllocationChart({ data }: AssetAllocationChartProps) {
       stocks: { amount: 0, types: new Set() },
       bonds: { amount: 0, types: new Set() },
       gold: { amount: 0, types: new Set() },
+      vehicles: { amount: 0, types: new Set() },
       cash: { amount: 0, types: new Set() },
       other: { amount: 0, types: new Set() },
     };

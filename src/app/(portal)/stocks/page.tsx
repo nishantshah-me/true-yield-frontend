@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { AccountLinkSelect, LinkedAccountBadge } from "@/components/account-link-select";
 import { KpiCard } from "@/components/kpi-card";
 
 import { Badge } from "@/components/ui/badge";
@@ -63,6 +64,7 @@ const DEFAULT_FORM = {
   exit_pe_multiple: 25,
   thesis_summary: "",
   key_risks: "",
+  account_id: null as number | null,
 };
 
 function formatShares(shares: number): string {
@@ -206,6 +208,7 @@ export default function StocksPage() {
         pe_ratio: form.exit_pe_multiple,
         thesis_summary: form.thesis_summary.trim(),
         key_risks: form.key_risks.trim(),
+        account_id: form.account_id,
       });
       toast.success(
         form.status === "Invested"
@@ -428,6 +431,7 @@ export default function StocksPage() {
                             <span>·</span>
                             <span>{s.sector}</span>
                           </div>
+                          {s.account && <LinkedAccountBadge account={s.account} className="mt-1" />}
                         </Link>
                       </TableCell>
                       <TableCell className="font-sans">
@@ -640,6 +644,14 @@ export default function StocksPage() {
               />
             </div>
           </div>
+
+          <AccountLinkSelect
+            id="stock-account"
+            label="Linked Demat Account"
+            value={form.account_id}
+            onChange={(accountId) => setForm({ ...form, account_id: accountId })}
+            preferredTypes={["Demat"]}
+          />
 
           <label className="flex cursor-pointer items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
             <input

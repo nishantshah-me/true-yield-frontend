@@ -104,6 +104,8 @@ export interface DashboardSummary {
     total_invested: number;
     total_debt: number;
     net_worth: number;
+    total_monthly_rent?: number;
+    total_annual_rent?: number;
     portfolio_net_xirr_pct: number;
     fd_spread_bps: number;
     benchmark_spread_bps: number;
@@ -196,6 +198,75 @@ export interface DashboardSummary {
   }[];
 }
 
+export type AccountType =
+  | "Demat"
+  | "Saving"
+  | "Current"
+  | "Fixed Deposit"
+  | "PPF"
+  | "NPS / Pension"
+  | "LIC Policy"
+  | "Insurance Policy"
+  | "Mutual Fund Folio"
+  | "Loan Account"
+  | "Credit Card"
+  | "EPF / PF"
+  | "Other";
+
+export interface AccountSummary {
+  id: number;
+  label: string;
+  account_type: AccountType;
+  institution: string;
+  masked_number: string;
+  has_nominee: boolean;
+}
+
+export interface VaultStatus {
+  initialized: boolean;
+  vault_salt: string | null;
+  vault_verifier: string | null;
+  vault_verifier_iv: string | null;
+  vault_kdf_iterations: number;
+  account_count: number;
+}
+
+export interface AccountDocumentMeta {
+  id: number;
+  account_id: number;
+  filename: string;
+  mime_type: string;
+  file_size_bytes: number;
+  encryption_version: string;
+  uploaded_at: string;
+}
+
+export interface AccountDocumentPayload extends AccountDocumentMeta {
+  encrypted_data: string;
+  data_iv: string;
+}
+
+export interface AccountRecord {
+  id: number;
+  label: string;
+  account_type: AccountType;
+  institution: string;
+  holder_name: string;
+  masked_number: string;
+  portal_url: string;
+  encrypted_payload: string;
+  payload_iv: string;
+  encryption_version: string;
+  has_credentials: boolean;
+  has_nominee: boolean;
+  linked_assets_count: number;
+  linked_liabilities_count: number;
+  linked_total_count: number;
+  documents: AccountDocumentMeta[];
+  created_at: string;
+  updated_at: string;
+}
+
 export interface EquityThesisData {
   id: number;
   ticker: string;
@@ -204,6 +275,8 @@ export interface EquityThesisData {
   status: "Invested" | "Watchlist";
   shares_owned: number;
   in_circle_of_competence: boolean;
+  account_id?: number | null;
+  account?: AccountSummary | null;
   current_price: number;
   diluted_shares_cr: number;
   base_revenue_cr: number;
@@ -370,6 +443,8 @@ export interface PortfolioHolding {
   benchmark_verdict: string;
   exit_flag: string;
   notes: string;
+  account_id?: number | null;
+  account?: AccountSummary | null;
 }
 
 export interface PortfolioResponse {
@@ -405,6 +480,8 @@ export interface DebtWaterfallItem {
   annual_after_tax_interest_saved: number;
   recommendation: string;
   notes: string;
+  account_id?: number | null;
+  account?: AccountSummary | null;
 }
 
 export interface DebtResponse {
@@ -471,6 +548,8 @@ export interface GoldHolding {
   value_per_gram: number | null;
   purchase_date: string | null;
   notes: string;
+  account_id?: number | null;
+  account?: AccountSummary | null;
   updated_at: string;
 }
 
@@ -497,6 +576,119 @@ export interface GoldResponse {
     by_type: GoldTypeBreakdown[];
   };
   holdings: GoldHolding[];
+}
+
+export type PropertyType =
+  | "Residential"
+  | "Commercial"
+  | "Plot / Land"
+  | "REIT / Fractional"
+  | "Other";
+
+export type OccupancyStatus = "Rented" | "Self-Occupied" | "Vacant";
+
+export interface PropertyHolding {
+  id: number;
+  name: string;
+  property_type: PropertyType;
+  location: string;
+  area_sqft: number;
+  invested_amount: number;
+  current_value: number;
+  unrealized_gain: number;
+  gain_pct: number;
+  monthly_rent: number;
+  annual_rent: number;
+  gross_yield_pct: number;
+  occupancy_status: OccupancyStatus;
+  tenant_name: string;
+  purchase_date: string | null;
+  notes: string;
+  account_id?: number | null;
+  account?: AccountSummary | null;
+  updated_at: string;
+}
+
+export interface PropertyTypeBreakdown {
+  property_type: PropertyType;
+  count: number;
+  invested_amount: number;
+  current_value: number;
+  monthly_rent: number;
+  annual_rent: number;
+  share_pct: number;
+}
+
+export interface PropertiesResponse {
+  fd_benchmark_pct: number;
+  summary: {
+    total_count: number;
+    rented_count: number;
+    total_invested: number;
+    total_current_value: number;
+    total_gain: number;
+    gain_pct: number;
+    total_monthly_rent: number;
+    total_annual_rent: number;
+    gross_rental_yield_pct: number;
+    all_properties_value: number;
+    total_assets_all: number;
+    share_of_total_assets_pct: number;
+    by_type: PropertyTypeBreakdown[];
+  };
+  holdings: PropertyHolding[];
+}
+
+export type VehicleType =
+  | "Car"
+  | "Two-Wheeler"
+  | "Electric Vehicle"
+  | "Commercial Vehicle"
+  | "Other";
+
+export interface VehicleHolding {
+  id: number;
+  name: string;
+  vehicle_type: VehicleType;
+  make_model: string;
+  registration_no: string;
+  purchase_year: number | null;
+  invested_amount: number;
+  current_value: number;
+  unrealized_gain: number;
+  gain_pct: number;
+  depreciation: number;
+  depreciation_pct: number;
+  insurance_expiry: string | null;
+  notes: string;
+  account_id?: number | null;
+  account?: AccountSummary | null;
+  updated_at: string;
+}
+
+export interface VehicleTypeBreakdown {
+  vehicle_type: VehicleType;
+  count: number;
+  invested_amount: number;
+  current_value: number;
+  share_pct: number;
+}
+
+export interface VehiclesResponse {
+  summary: {
+    total_count: number;
+    total_invested: number;
+    total_current_value: number;
+    total_gain: number;
+    gain_pct: number;
+    total_depreciation: number;
+    depreciation_pct: number;
+    all_vehicles_value: number;
+    total_assets_all: number;
+    share_of_total_assets_pct: number;
+    by_type: VehicleTypeBreakdown[];
+  };
+  holdings: VehicleHolding[];
 }
 
 export const TOKEN_STORAGE_KEY = "trueyield_access_token";
@@ -769,6 +961,7 @@ export const api = {
     current_value: number;
     purchase_date?: string | null;
     notes?: string;
+    account_id?: number | null;
   }) =>
     apiRequest<GoldHolding>("/api/v1/gold/holdings", {
       method: "POST",
@@ -785,6 +978,7 @@ export const api = {
       current_value: number;
       purchase_date: string | null;
       notes: string;
+      account_id: number | null;
     }>
   ) =>
     apiRequest<GoldHolding>(`/api/v1/gold/holdings/${id}`, {
@@ -793,4 +987,195 @@ export const api = {
     }),
   deleteGoldHolding: (id: number) =>
     apiRequest<void>(`/api/v1/gold/holdings/${id}`, { method: "DELETE" }),
+
+  // Module 7: Property Holdings
+  listProperties: (propertyType?: string) =>
+    apiRequest<PropertiesResponse>(
+      `/api/v1/properties/holdings${propertyType && propertyType !== "All" ? `?property_type=${encodeURIComponent(propertyType)}` : ""}`
+    ),
+  createProperty: (payload: {
+    name: string;
+    property_type: PropertyType;
+    location: string;
+    area_sqft: number;
+    invested_amount: number;
+    current_value: number;
+    monthly_rent: number;
+    occupancy_status: OccupancyStatus;
+    tenant_name: string;
+    purchase_date?: string | null;
+    notes?: string;
+    account_id?: number | null;
+  }) =>
+    apiRequest<PropertyHolding>("/api/v1/properties/holdings", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateProperty: (
+    id: number,
+    payload: Partial<{
+      name: string;
+      property_type: PropertyType;
+      location: string;
+      area_sqft: number;
+      invested_amount: number;
+      current_value: number;
+      monthly_rent: number;
+      occupancy_status: OccupancyStatus;
+      tenant_name: string;
+      purchase_date: string | null;
+      notes: string;
+      account_id: number | null;
+    }>
+  ) =>
+    apiRequest<PropertyHolding>(`/api/v1/properties/holdings/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteProperty: (id: number) =>
+    apiRequest<void>(`/api/v1/properties/holdings/${id}`, { method: "DELETE" }),
+
+  // Module 8: Vehicle Holdings
+  listVehicles: (vehicleType?: string) =>
+    apiRequest<VehiclesResponse>(
+      `/api/v1/vehicles/holdings${vehicleType && vehicleType !== "All" ? `?vehicle_type=${encodeURIComponent(vehicleType)}` : ""}`
+    ),
+  createVehicle: (payload: {
+    name: string;
+    vehicle_type: VehicleType;
+    make_model: string;
+    registration_no: string;
+    purchase_year: number | null;
+    invested_amount: number;
+    current_value: number;
+    insurance_expiry?: string | null;
+    notes?: string;
+    account_id?: number | null;
+  }) =>
+    apiRequest<VehicleHolding>("/api/v1/vehicles/holdings", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateVehicle: (
+    id: number,
+    payload: Partial<{
+      name: string;
+      vehicle_type: VehicleType;
+      make_model: string;
+      registration_no: string;
+      purchase_year: number | null;
+      invested_amount: number;
+      current_value: number;
+      insurance_expiry: string | null;
+      notes: string;
+      account_id: number | null;
+    }>
+  ) =>
+    apiRequest<VehicleHolding>(`/api/v1/vehicles/holdings/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteVehicle: (id: number) =>
+    apiRequest<void>(`/api/v1/vehicles/holdings/${id}`, { method: "DELETE" }),
+
+  // Accounts & Encrypted Vault
+  getVaultStatus: () => apiRequest<VaultStatus>("/api/v1/accounts/vault/status"),
+  setupVault: (payload: {
+    vault_salt: string;
+    vault_verifier: string;
+    vault_verifier_iv: string;
+    vault_kdf_iterations: number;
+  }) =>
+    apiRequest<VaultStatus>("/api/v1/accounts/vault/setup", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  rotateVault: (payload: {
+    vault_salt: string;
+    vault_verifier: string;
+    vault_verifier_iv: string;
+    vault_kdf_iterations: number;
+    accounts: {
+      id: number;
+      encrypted_payload: string;
+      payload_iv: string;
+      encryption_version: string;
+    }[];
+    documents: {
+      id: number;
+      account_id: number;
+      encrypted_data: string;
+      data_iv: string;
+      encryption_version: string;
+    }[];
+  }) =>
+    apiRequest<VaultStatus>("/api/v1/accounts/vault/rotate", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  listAccountOptions: () => apiRequest<AccountSummary[]>("/api/v1/accounts/options"),
+  listAccounts: (accountType?: string) =>
+    apiRequest<AccountRecord[]>(
+      `/api/v1/accounts${accountType && accountType !== "All" ? `?account_type=${encodeURIComponent(accountType)}` : ""}`
+    ),
+  createAccount: (payload: {
+    label: string;
+    account_type: AccountType;
+    institution: string;
+    holder_name: string;
+    masked_number: string;
+    portal_url: string;
+    encrypted_payload: string;
+    payload_iv: string;
+    encryption_version: string;
+    has_credentials: boolean;
+    has_nominee: boolean;
+  }) =>
+    apiRequest<AccountRecord>("/api/v1/accounts", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateAccount: (
+    id: number,
+    payload: Partial<{
+      label: string;
+      account_type: AccountType;
+      institution: string;
+      holder_name: string;
+      masked_number: string;
+      portal_url: string;
+      encrypted_payload: string;
+      payload_iv: string;
+      encryption_version: string;
+      has_credentials: boolean;
+      has_nominee: boolean;
+    }>
+  ) =>
+    apiRequest<AccountRecord>(`/api/v1/accounts/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteAccount: (id: number) =>
+    apiRequest<void>(`/api/v1/accounts/${id}`, { method: "DELETE" }),
+  uploadAccountDocument: (
+    accountId: number,
+    payload: {
+      filename: string;
+      mime_type: string;
+      file_size_bytes: number;
+      encrypted_data: string;
+      data_iv: string;
+      encryption_version: string;
+    }
+  ) =>
+    apiRequest<AccountDocumentMeta>(`/api/v1/accounts/${accountId}/documents`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  downloadAccountDocument: (accountId: number, docId: number) =>
+    apiRequest<AccountDocumentPayload>(`/api/v1/accounts/${accountId}/documents/${docId}`),
+  deleteAccountDocument: (accountId: number, docId: number) =>
+    apiRequest<void>(`/api/v1/accounts/${accountId}/documents/${docId}`, {
+      method: "DELETE",
+    }),
 };

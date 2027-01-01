@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight, Gauge, Landmark, Percent, Plus, Star, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
+import { AccountLinkSelect, LinkedAccountBadge } from "@/components/account-link-select";
 import { KpiCard } from "@/components/kpi-card";
 
 import { Badge } from "@/components/ui/badge";
@@ -35,7 +36,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { api, type PortfolioHolding, type PortfolioResponse } from "@/lib/api";
+import { api, type AccountType, type PortfolioHolding, type PortfolioResponse } from "@/lib/api";
 import { formatINR, formatPct } from "@/lib/finance-math";
 
 export interface AssetClassOption {
@@ -62,6 +63,30 @@ interface AssetClassLedgerProps {
   showSubBreakdown?: boolean;
   showPlanTypeBadge?: boolean;
   showSurplusCashBanner?: boolean;
+}
+
+function preferredAccountTypesForAsset(assetClass: string): AccountType[] {
+  switch (assetClass) {
+    case "Equity":
+    case "SGB":
+      return ["Demat"];
+    case "Mutual Fund":
+      return ["Mutual Fund Folio", "Demat", "Saving"];
+    case "Bond":
+      return ["Demat", "Saving", "Current"];
+    case "Cash":
+      return ["Saving", "Current"];
+    case "Fixed Deposit":
+      return ["Fixed Deposit", "Saving", "Current"];
+    case "PPF":
+      return ["PPF", "Saving"];
+    case "NPS":
+      return ["NPS / Pension", "Saving"];
+    case "Insurance Policy":
+      return ["LIC Policy", "Insurance Policy", "Saving"];
+    default:
+      return ["Saving", "Current", "Other"];
+  }
 }
 
 export function AssetClassLedger({
@@ -103,6 +128,7 @@ export function AssetClassLedger({
       ),
       holding_years: 2.0,
       notes: "",
+      account_id: null as number | null,
     }),
     []
   );
@@ -207,6 +233,7 @@ export function AssetClassLedger({
         name: form.name.trim(),
         source: form.source.trim() || defaultOpt.defaultSource,
         notes: form.notes.trim(),
+        account_id: form.account_id,
       });
       toast.success(`${form.asset_class} holding added`);
       setAddOpen(false);
@@ -467,6 +494,7 @@ export function AssetClassLedger({
                       {showPlanTypeBadge && (
                         <div className="text-[11px] text-muted-foreground">{h.plan_type} Plan</div>
                       )}
+                      {h.account && <LinkedAccountBadge account={h.account} className="mt-1" />}
                       {h.notes && (
                         <div className="max-w-[260px] truncate text-[11px] text-muted-foreground">
                           {h.notes}
@@ -668,6 +696,13 @@ export function AssetClassLedger({
               </select>
             </div>
           )}
+
+          <AccountLinkSelect
+            id="ledger-account"
+            value={form.account_id}
+            onChange={(accountId) => setForm({ ...form, account_id: accountId })}
+            preferredTypes={preferredAccountTypesForAsset(form.asset_class)}
+          />
 
           <div className="space-y-1">
             <Label htmlFor="ledger-notes">Notes (optional)</Label>

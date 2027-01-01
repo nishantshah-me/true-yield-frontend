@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { AccountLinkSelect, LinkedAccountBadge } from "@/components/account-link-select";
 import { KpiCard } from "@/components/kpi-card";
 
 import { Badge } from "@/components/ui/badge";
@@ -98,6 +99,7 @@ export function LiabilityCategoryLedger({
       remaining_months: opt.defaultMonths,
       tax_deductible: opt.defaultTaxDeductible,
       notes: "",
+      account_id: null as number | null,
     }),
     []
   );
@@ -152,6 +154,7 @@ export function LiabilityCategoryLedger({
       remaining_months: item.remaining_months,
       tax_deductible: item.tax_deductible,
       notes: item.notes,
+      account_id: item.account_id ?? null,
     });
     setDialogOpen(true);
   };
@@ -186,6 +189,7 @@ export function LiabilityCategoryLedger({
           remaining_months: form.remaining_months,
           tax_deductible: form.tax_deductible,
           notes: form.notes.trim(),
+          account_id: form.account_id,
         });
         toast.success("Liability updated");
       } else {
@@ -194,6 +198,7 @@ export function LiabilityCategoryLedger({
           name: form.name.trim(),
           lender: form.lender.trim() || defaultOpt.defaultLender,
           notes: form.notes.trim(),
+          account_id: form.account_id,
         });
         toast.success("Liability added to balance sheet");
       }
@@ -354,6 +359,7 @@ export function LiabilityCategoryLedger({
                           Tax Deductible
                         </Badge>
                       )}
+                      {item.account && <LinkedAccountBadge account={item.account} className="mt-1 ml-1" />}
                       {item.notes && (
                         <div className="mt-0.5 max-w-[260px] truncate text-[11px] text-muted-foreground">
                           {item.notes}
@@ -529,6 +535,18 @@ export function LiabilityCategoryLedger({
             />
             <span className="font-medium">Interest is tax-deductible</span>
           </label>
+
+          <AccountLinkSelect
+            id="liab-account"
+            label="Linked Loan / Bank Account"
+            value={form.account_id}
+            onChange={(accountId) => setForm({ ...form, account_id: accountId })}
+            preferredTypes={
+              form.loan_type === "Credit Card"
+                ? ["Credit Card", "Saving", "Current"]
+                : ["Loan Account", "Saving", "Current"]
+            }
+          />
 
           <div className="space-y-1">
             <Label htmlFor="liab-notes">Notes (optional)</Label>

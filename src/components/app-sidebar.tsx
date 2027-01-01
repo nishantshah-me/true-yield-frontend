@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   Banknote,
   Briefcase,
+  Building2,
   Calculator,
   Car,
   ChevronRight,
@@ -93,6 +94,8 @@ export const PORTAL_NAV_GROUPS: PortalNavGroup[] = [
       { href: "/bonds", label: "Bonds", icon: Landmark, module: "Debt" },
       { href: "/cash", label: "Cash", icon: Banknote, module: "Liquid" },
       { href: "/gold", label: "Gold Assets", icon: Coins, module: "Mod 6" },
+      { href: "/properties", label: "Properties", icon: Building2, module: "Mod 7" },
+      { href: "/vehicles", label: "Vehicles", icon: Car, module: "Mod 8" },
       { href: "/portfolio", label: "Portfolio & Policy", icon: Briefcase, module: "Mod 3" },
     ],
   },
