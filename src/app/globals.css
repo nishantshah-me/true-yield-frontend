@@ -28,6 +28,7 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);
@@ -89,5 +90,43 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+  }
+}
+
+/* Toggleable Wireframe Blueprint Mode for inspecting component boundaries */
+.blueprint-mode [data-blueprint] {
+  position: relative;
+  outline: 1.5px dashed #ca9b4b;
+  outline-offset: 2px;
+}
+
+.blueprint-mode [data-blueprint]::before {
+  content: attr(data-blueprint);
+  position: absolute;
+  top: -10px;
+  left: 8px;
+  z-index: 40;
+  background: #263e36;
+  color: #fafbf7;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 3px;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #111815 !important;
+  }
+  .print-only {
+    display: block !important;
   }
 }

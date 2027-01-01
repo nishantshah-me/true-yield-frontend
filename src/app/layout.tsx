@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 
+import { AuthProvider } from "@/components/auth-provider";
+import { BlueprintProvider } from "@/components/blueprint-provider";
 import { Toaster } from "@/components/ui/sonner";
 
 import "./globals.css";
@@ -12,8 +14,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "TrueYield",
-  description: "TrueYield — Next.js + shadcn/ui + FastAPI + PostgreSQL",
+  title: "TrueYield OS — True Net Yield Operating System",
+  description:
+    "Post-cost, post-tax XIRR analytics, public FD Litmus Test, DCF intrinsic valuation, Mumbai real estate modeling, and private advisory portal.",
 };
 
 export default function RootLayout({
@@ -24,7 +27,9 @@ export default function RootLayout({
   return (
     <html lang="en" className={inter.variable}>
       <body className="min-h-screen bg-background text-foreground font-sans">
-        {children}
+        <BlueprintProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </BlueprintProvider>
         <Toaster position="bottom-right" richColors />
       </body>
     </html>

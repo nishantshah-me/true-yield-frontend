@@ -1,3 +1,9 @@
+import type {
+  FDLitmusResult,
+  FDLoanInput,
+  FDPolicyInput,
+} from "@/lib/finance-math";
+
 export interface HelloResponse {
   message: string;
   service: string;
@@ -10,46 +16,610 @@ export interface HealthResponse {
   database: "ok" | "unavailable";
 }
 
-function getClientApiBaseUrl(): string {
+export async function fetchHello(_serverSide = false): Promise<HelloResponse> {
+  void _serverSide;
+  return apiRequest<HelloResponse>("/api/v1/hello");
+}
+
+export async function fetchHealth(_serverSide = false): Promise<HealthResponse> {
+  void _serverSide;
+  const res = await fetch(`${getApiBaseUrl()}/health`, {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+  });
+  if (res.ok || res.status === 503) {
+    return (await res.json()) as HealthResponse;
+  }
+  throw new Error(`Health API returned ${res.status}`);
+}
+
+export interface ClientProfile {
+  id: number;
+  user_id: number;
+  client_code: string;
+  phone: string;
+  city: string;
+  risk_profile: string;
+  tax_bracket_pct: number;
+  fd_benchmark_pct: number;
+  equity_hurdle_pct: number;
+  surplus_cash: number;
+  advisor_notes: string;
+}
+
+export interface UserInfo {
+  id: number;
+  email: string;
+  full_name: string;
+  role: "advisor" | "client";
+  client_profile: ClientProfile | null;
+}
+
+export interface FDPreset {
+  id: string;
+  label: string;
+  tag: string;
+  payload: FDPolicyInput | FDLoanInput;
+}
+
+export interface FDAuditFinding {
+  id: number;
+  client_id: number;
+  mode: "policy" | "loan";
+  product_name: string;
+  inputs_json: Record<string, unknown>;
+  product_xirr_pct: number;
+  effective_fd_rate_pct: number;
+  wealth_gap_vs_fd: number;
+  passed: boolean;
+  verdict: string;
+  summary: string;
+  advisor_note: string;
+  include_in_report: boolean;
+  created_at: string;
+}
+
+export interface DashboardSummary {
+  generated_at: string;
+  client: {
+    id: number;
+    client_code: string;
+    full_name: string;
+    email: string;
+    city: string;
+    risk_profile: string;
+    tax_bracket_pct: number;
+    fd_benchmark_pct: number;
+    equity_hurdle_pct: number;
+    advisor_notes: string;
+  };
+  kpis: {
+    total_assets: number;
+    total_invested: number;
+    total_debt: number;
+    net_worth: number;
+    portfolio_net_xirr_pct: number;
+    fd_spread_bps: number;
+    trueyield_star_rating: number;
+    active_alerts_count: number;
+    annual_debt_savings_potential: number;
+    live_algo_count: number;
+    kill_switch_active: boolean;
+  };
+  asset_class_bars: {
+    asset_class: string;
+    current_value: number;
+    invested_amount: number;
+    allocation_pct: number;
+    net_xirr_pct: number;
+    passed_fd: boolean;
+  }[];
+  alerts: {
+    severity: "critical" | "warning" | "positive";
+    category: string;
+    title: string;
+    detail: string;
+    href: string;
+  }[];
+  conviction_highlights: {
+    id: number;
+    ticker: string;
+    company_name: string;
+    current_price: number;
+    intrinsic_value_today: number;
+    margin_of_safety_pct: number;
+    target_price_3y: number;
+    target_price_5y: number;
+    signal: string;
+    credibility_score: number;
+  }[];
+  report_findings: {
+    id: number;
+    product_name: string;
+    mode: string;
+    product_xirr_pct: number;
+    effective_fd_rate_pct: number;
+    wealth_gap_vs_fd: number;
+    verdict: string;
+    passed: boolean;
+    advisor_note: string;
+  }[];
+  holdings?: {
+    name: string;
+    asset_class: string;
+    plan_type: string;
+    current_value: number;
+    net_xirr_pct: number;
+    exit_flag: string;
+    stars: number;
+  }[];
+  liabilities?: {
+    name: string;
+    loan_type: string;
+    outstanding_principal: number;
+    nominal_rate_pct: number;
+    tax_deductible: boolean;
+    effective_after_tax_rate_pct: number;
+  }[];
+}
+
+export interface EquityThesisData {
+  id: number;
+  ticker: string;
+  company_name: string;
+  sector: string;
+  current_price: number;
+  diluted_shares_cr: number;
+  base_revenue_cr: number;
+  revenue_growth_pct: number;
+  ebitda_margin_pct: number;
+  fcff_conversion_pct: number;
+  pat_margin_pct: number;
+  net_cash_cr: number;
+  wacc_pct: number;
+  terminal_growth_pct: number;
+  exit_pe_multiple: number;
+  standard_ratios: {
+    debt_to_equity: number;
+    roce_pct: number;
+    roe_pct: number;
+    pe_ratio: number;
+    ev_to_ebitda: number;
+    ev_cr: number;
+    maint_capex_cr: number;
+  };
+  variables: Record<string, number>;
+  thesis_summary: string;
+  key_risks: string;
+  credibility_score: number;
+  valuation: {
+    intrinsic_value_today: number;
+    margin_of_safety_pct: number;
+    target_price_3y: number;
+    target_price_5y: number;
+    implied_cagr_3y_pct: number;
+    implied_cagr_5y_pct: number;
+    pv_fcff_cr: number;
+    terminal_ev_cr: number;
+    pv_terminal_ev_cr: number;
+    enterprise_value_cr: number;
+    net_cash_per_share: number;
+    signal: string;
+    projections: {
+      year: number;
+      revenue_cr: number;
+      ebitda_cr: number;
+      fcff_cr: number;
+      pat_cr: number;
+      eps: number;
+      pv_fcff_cr: number;
+    }[];
+  };
+  audits: {
+    id: number;
+    fiscal_year: string;
+    metric_name: string;
+    guided_value: string;
+    actual_value: string;
+    status: "Beat" | "Met" | "Missed";
+    score: number;
+    source_doc: string;
+    notes: string;
+  }[];
+  custom_ratios: {
+    id: number;
+    name: string;
+    formula: string;
+    operator: string;
+    threshold: number;
+    description: string;
+    value: number | null;
+    passed: boolean;
+    error: string | null;
+  }[];
+  documents: {
+    id: number;
+    filename: string;
+    doc_type: string;
+    file_size_bytes: number;
+    extracted_guidance: Record<string, string>;
+    uploaded_at: string;
+  }[];
+}
+
+export interface MilestoneItem {
+  name: string;
+  month: number;
+  pct: number;
+  funded_by: "self" | "loan";
+}
+
+export interface RealEstateEvaluation {
+  property_name: string;
+  agreement_value: number;
+  stamp_duty_amount: number;
+  registration_fee: number;
+  gst_amount: number;
+  statutory_total: number;
+  all_in_cost: number;
+  total_loan_drawn: number;
+  total_pre_emi_drag: number;
+  total_self_equity_invested: number;
+  total_unleveraged_outflow: number;
+  projected_value_at_possession: number;
+  net_equity_at_possession: number;
+  leveraged_xirr_pct: number;
+  unleveraged_xirr_pct: number;
+  post_possession_monthly_emi: number;
+  gross_rental_yield_pct: number;
+  passed_fd_test: boolean;
+  fd_benchmark_pct: number;
+  schedule: {
+    name: string;
+    month: number;
+    date: string;
+    pct: number;
+    funded_by: string;
+    demand_amount: number;
+    statutory_amount: number;
+    loan_drawn_tranche: number;
+    cumulative_loan: number;
+    gap_months: number;
+    pre_emi_drag: number;
+    self_cash_outflow: number;
+  }[];
+}
+
+export interface RealEstateProject {
+  id: number;
+  property_name: string;
+  location: string;
+  agreement_value: number;
+  stamp_duty_pct: number;
+  registration_fee: number;
+  gst_pct: number;
+  loan_ltv_pct: number;
+  loan_rate_pct: number;
+  loan_tenure_years: number;
+  construction_months: number;
+  expected_appreciation_cagr_pct: number;
+  expected_monthly_rent: number;
+  milestones: MilestoneItem[];
+  evaluation: RealEstateEvaluation;
+}
+
+export interface PortfolioHolding {
+  id: number;
+  name: string;
+  asset_class: string;
+  source: string;
+  plan_type: string;
+  invested_amount: number;
+  current_value: number;
+  unrealized_gain: number;
+  expense_ratio_pct: number;
+  annual_fee_drag: number;
+  gross_xirr_pct: number;
+  net_xirr_pct: number;
+  holding_years: number;
+  stars: number;
+  passed_fd: boolean;
+  fd_verdict: string;
+  exit_flag: string;
+  notes: string;
+}
+
+export interface PortfolioResponse {
+  fd_benchmark_pct: number;
+  equity_hurdle_pct: number;
+  summary: {
+    total_invested: number;
+    total_current_value: number;
+    total_gain: number;
+    weighted_net_xirr_pct: number;
+    weighted_star_rating: number;
+    total_annual_fee_drag: number;
+    failing_fd_count: number;
+  };
+  holdings: PortfolioHolding[];
+}
+
+export interface DebtWaterfallItem {
+  id: number;
+  name: string;
+  lender: string;
+  loan_type: string;
+  outstanding_principal: number;
+  nominal_rate_pct: number;
+  effective_after_tax_rate_pct: number;
+  monthly_emi: number;
+  remaining_months: number;
+  tax_deductible: boolean;
+  recommended_prepayment: number;
+  post_prepay_balance: number;
+  annual_after_tax_interest_saved: number;
+  recommendation: string;
+  notes: string;
+}
+
+export interface DebtResponse {
+  default_surplus_cash?: number;
+  total_outstanding?: number;
+  total_monthly_emi?: number;
+  surplus_cash: number;
+  allocated_to_debt: number;
+  remaining_for_equity: number;
+  total_annual_interest_saved: number;
+  monthly_emi_freed: number;
+  tax_bracket_pct: number;
+  equity_hurdle_pct: number;
+  waterfall: DebtWaterfallItem[];
+}
+
+export interface AlgoStrategy {
+  id: number;
+  name: string;
+  strategy_type: "MOS_ACCUMULATION" | "COVERED_CALL" | "CASH_SECURED_PUT";
+  ticker: string;
+  broker: string;
+  order_mode: "GTT" | "TWAP";
+  intrinsic_value: number;
+  current_price: number;
+  margin_of_safety_pct: number;
+  trigger_rule: string;
+  trigger_price: number;
+  allocated_capital: number;
+  status: "LIVE" | "PAUSED";
+  desired_status: "LIVE" | "PAUSED";
+  estimated_yield_bps: number;
+  notes: string;
+  updated_at: string;
+}
+
+export interface AlgoResponse {
+  kill_switch_active: boolean;
+  last_toggled_reason: string;
+  total_allocated_capital: number;
+  live_count: number;
+  strategies: AlgoStrategy[];
+}
+
+export const TOKEN_STORAGE_KEY = "trueyield_access_token";
+
+export function getApiBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 }
 
-function getServerApiBaseUrl(): string {
-  return (
-    process.env.INTERNAL_API_URL ||
-    process.env.NEXT_PUBLIC_API_URL ||
-    "http://localhost:8000"
-  ).replace(/\/$/, "");
-}
-
-export async function fetchHello(serverSide = false): Promise<HelloResponse> {
-  const baseUrl = serverSide ? getServerApiBaseUrl() : getClientApiBaseUrl();
-  const response = await fetch(`${baseUrl}/api/v1/hello`, {
-    cache: "no-store",
-    headers: {
-      Accept: "application/json",
-    },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Hello API returned ${response.status} ${response.statusText}`);
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const token =
+    typeof window !== "undefined" ? window.localStorage.getItem(TOKEN_STORAGE_KEY) : null;
+  const headers = new Headers(options.headers);
+  if (!headers.has("Content-Type") && options.body) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (!headers.has("Accept")) {
+    headers.set("Accept", "application/json");
+  }
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
   }
 
-  return (await response.json()) as HelloResponse;
-}
-
-export async function fetchHealth(serverSide = false): Promise<HealthResponse> {
-  const baseUrl = serverSide ? getServerApiBaseUrl() : getClientApiBaseUrl();
-  const response = await fetch(`${baseUrl}/health`, {
+  const res = await fetch(`${getApiBaseUrl()}${path}`, {
+    ...options,
+    headers,
+    credentials: "include",
     cache: "no-store",
-    headers: {
-      Accept: "application/json",
-    },
   });
 
-  if (response.ok || response.status === 503) {
-    return (await response.json()) as HealthResponse;
+  if (res.status === 204) {
+    return undefined as T;
   }
 
-  throw new Error(`Health API returned ${response.status} ${response.statusText}`);
+  if (!res.ok) {
+    let message = `API error (${res.status})`;
+    try {
+      const data = (await res.json()) as { detail?: string };
+      if (data.detail) message = data.detail;
+    } catch {
+      // Ignore parse failure
+    }
+    throw new Error(message);
+  }
+  return (await res.json()) as T;
 }
+
+export const api = {
+  // Public
+  fetchHealth: () => apiRequest<HealthResponse>("/health"),
+  getFDPresets: () => apiRequest<{ presets: FDPreset[] }>("/api/v1/fd-test/presets"),
+  evaluateFD: (payload: FDPolicyInput | FDLoanInput) =>
+    apiRequest<FDLitmusResult>("/api/v1/fd-test/evaluate", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  // Auth (Offline onboarding only)
+  login: (email: string, password: string) =>
+    apiRequest<{ access_token: string; user: UserInfo }>("/api/v1/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    }),
+  logout: () => apiRequest<{ message: string }>("/api/v1/auth/logout", { method: "POST" }),
+  me: () => apiRequest<UserInfo>("/api/v1/auth/me"),
+  provisionClient: (payload: {
+    email: string;
+    full_name: string;
+    password: string;
+    city: string;
+    risk_profile: string;
+    tax_bracket_pct: number;
+    fd_benchmark_pct: number;
+    equity_hurdle_pct: number;
+  }) =>
+    apiRequest("/api/v1/auth/clients", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  // Findings (Scoped to client)
+  listFindings: () => apiRequest<FDAuditFinding[]>("/api/v1/fd-test/findings"),
+  saveFinding: (payload: {
+    mode: "policy" | "loan";
+    product_name: string;
+    inputs_json: Record<string, unknown>;
+    advisor_note?: string;
+    include_in_report?: boolean;
+  }) =>
+    apiRequest<FDAuditFinding>("/api/v1/fd-test/findings", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateFinding: (id: number, payload: { advisor_note?: string; include_in_report?: boolean }) =>
+    apiRequest<FDAuditFinding>(`/api/v1/fd-test/findings/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteFinding: (id: number) =>
+    apiRequest<void>(`/api/v1/fd-test/findings/${id}`, { method: "DELETE" }),
+
+  // Dashboard & Report
+  getDashboardSummary: () => apiRequest<DashboardSummary>("/api/v1/dashboard/summary"),
+  getClientReport: () => apiRequest<DashboardSummary>("/api/v1/dashboard/report"),
+
+  // Module 1: Value Investing
+  listTheses: () => apiRequest<EquityThesisData[]>("/api/v1/value-investing/theses"),
+  updateThesis: (id: number, payload: Partial<EquityThesisData>) =>
+    apiRequest<EquityThesisData>(`/api/v1/value-investing/theses/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  addManagementAudit: (
+    thesisId: number,
+    payload: {
+      fiscal_year: string;
+      metric_name: string;
+      guided_value: string;
+      actual_value: string;
+      status: "Beat" | "Met" | "Missed";
+      score: number;
+      source_doc: string;
+      notes: string;
+    }
+  ) =>
+    apiRequest<EquityThesisData>(`/api/v1/value-investing/theses/${thesisId}/audits`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  addCustomRatio: (
+    thesisId: number,
+    payload: {
+      name: string;
+      formula: string;
+      operator: "gt" | "gte" | "lt" | "lte";
+      threshold: number;
+      description?: string;
+    }
+  ) =>
+    apiRequest<EquityThesisData>(`/api/v1/value-investing/theses/${thesisId}/ratios`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteCustomRatio: (thesisId: number, ratioId: number) =>
+    apiRequest<void>(`/api/v1/value-investing/theses/${thesisId}/ratios/${ratioId}`, {
+      method: "DELETE",
+    }),
+  uploadAnnualReport: (
+    thesisId: number,
+    payload: { filename: string; doc_type: string; content_text: string }
+  ) =>
+    apiRequest<EquityThesisData>(`/api/v1/value-investing/theses/${thesisId}/documents`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  // Module 2: Real Estate
+  listProjects: () => apiRequest<RealEstateProject[]>("/api/v1/real-estate/projects"),
+  evaluateRealEstate: (payload: Record<string, unknown>) =>
+    apiRequest<RealEstateEvaluation>("/api/v1/real-estate/evaluate", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  saveRealEstateProject: (id: number | null, payload: Record<string, unknown>) =>
+    apiRequest<RealEstateProject>(
+      id ? `/api/v1/real-estate/projects/${id}` : "/api/v1/real-estate/projects",
+      {
+        method: id ? "PATCH" : "POST",
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  // Module 3: Portfolio
+  listHoldings: (assetClass?: string) =>
+    apiRequest<PortfolioResponse>(
+      `/api/v1/portfolio/holdings${assetClass && assetClass !== "All" ? `?asset_class=${encodeURIComponent(assetClass)}` : ""}`
+    ),
+  createHolding: (payload: Record<string, unknown>) =>
+    apiRequest<PortfolioHolding>("/api/v1/portfolio/holdings", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteHolding: (id: number) =>
+    apiRequest<void>(`/api/v1/portfolio/holdings/${id}`, { method: "DELETE" }),
+
+  // Module 4: Debt
+  listLiabilities: () => apiRequest<DebtResponse>("/api/v1/debt/liabilities"),
+  simulateDebtWaterfall: (payload: { surplus_cash: number; tax_bracket_pct?: number }) =>
+    apiRequest<DebtResponse>("/api/v1/debt/waterfall", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  createLiability: (payload: Record<string, unknown>) =>
+    apiRequest("/api/v1/debt/liabilities", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteLiability: (id: number) =>
+    apiRequest<void>(`/api/v1/debt/liabilities/${id}`, { method: "DELETE" }),
+
+  // Module 5: Algo Trading
+  listAlgoStrategies: () => apiRequest<AlgoResponse>("/api/v1/algo/strategies"),
+  updateAlgoStrategy: (
+    id: number,
+    payload: { status?: "LIVE" | "PAUSED"; order_mode?: "GTT" | "TWAP"; trigger_price?: number }
+  ) =>
+    apiRequest<AlgoStrategy>(`/api/v1/algo/strategies/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  toggleKillSwitch: (active: boolean, reason: string) =>
+    apiRequest<{ kill_switch_active: boolean; last_toggled_reason: string }>(
+      "/api/v1/algo/kill-switch",
+      {
+        method: "POST",
+        body: JSON.stringify({ active, reason }),
+      }
+    ),
+};
