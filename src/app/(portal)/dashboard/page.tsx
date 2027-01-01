@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { FileText, Printer } from "lucide-react";
+import { FileText, Plus, Printer } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -254,6 +256,49 @@ function StackedBarChart({ rows, total, colors, href }: StackedBarChartProps) {
   );
 }
 
+const ASSET_CLASSES = ["Equity", "Mutual Fund", "SGB", "Insurance Policy", "Real Estate"] as const;
+const LOAN_TYPES = ["Home Loan", "Commercial Mortgage", "Auto Loan", "Personal Loan"] as const;
+
+const DEFAULT_ASSET_FORM = {
+  name: "",
+  asset_class: "Equity" as (typeof ASSET_CLASSES)[number],
+  plan_type: "Direct" as "Direct" | "Regular",
+  source: "Manual Ledger",
+  invested_amount: 100000,
+  current_value: 100000,
+  expense_ratio_pct: 0,
+  gross_xirr_pct: 12,
+  net_xirr_pct: 12,
+  notes: "",
+};
+
+const DEFAULT_LIABILITY_FORM = {
+  name: "",
+  lender: "HDFC Bank",
+  loan_type: "Auto Loan" as (typeof LOAN_TYPES)[number],
+  outstanding_principal: 500000,
+  nominal_rate_pct: 9.5,
+  monthly_emi: 15000,
+  remaining_months: 36,
+  tax_deductible: false,
+  notes: "",
+};
+
+function getAssetBucketLabel(assetClass: string): string {
+  if (assetClass === "Real Estate") return "Large and fixed assets";
+  if (assetClass === "Equity" || assetClass === "Mutual Fund" || assetClass === "SGB") {
+    return "Liquid assets";
+  }
+  return "Policies & other assets";
+}
+
+function getLiabilityBucketLabel(loanType: string, remainingMonths: number): string {
+  if (loanType === "Home Loan" || loanType === "Commercial Mortgage" || remainingMonths > 36) {
+    return "Long-term liabilities";
+  }
+  return "Short-term liabilities";
+}
+
 interface BalanceSheetTableProps {
   title: string;
   headerLeft: string;
@@ -262,6 +307,8 @@ interface BalanceSheetTableProps {
   totalValue: number;
   rows: BalanceSheetRow[];
   href: string;
+  addLabel: string;
+  onAdd: () => void;
 }
 
 function BalanceSheetTable({
@@ -272,12 +319,29 @@ function BalanceSheetTable({
   totalValue,
   rows,
   href,
+  addLabel,
+  onAdd,
 }: BalanceSheetTableProps) {
   return (
     <div className="w-full">
-      <h2 className="mb-4 text-center text-lg font-medium tracking-tight text-foreground">
-        {title}
-      </h2>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="hidden sm:block sm:w-32" />
+        <h2 className="text-center text-lg font-medium tracking-tight text-foreground">
+          {title}
+        </h2>
+        <div className="flex justify-end sm:w-32">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 px-2.5 text-xs no-print"
+            onClick={onAdd}
+          >
+            <Plus className="size-3.5" />
+            {addLabel}
+          </Button>
+        </div>
+      </div>
       <div className="overflow-hidden border border-[#c8cec4] dark:border-border">
         <table className="w-full border-collapse text-sm">
           <thead>
@@ -333,13 +397,83 @@ export default function DashboardPage() {
   const [reportOpen, setReportOpen] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
 
-  React.useEffect(() => {
-    api
-      .getDashboardSummary()
-      .then(setData)
-      .catch((err) => toast.error(err instanceof Error ? err.message : "Failed to load dashboard"))
-      .finally(() => setLoading(false));
+  const [assetOpen, setAssetOpen] = React.useState(false);
+  const [savingAsset, setSavingAsset] = React.useState(false);
+  const [assetForm, setAssetForm] = React.useState(DEFAULT_ASSET_FORM);
+
+  const [liabilityOpen, setLiabilityOpen] = React.useState(false);
+  const [savingLiability, setSavingLiability] = React.useState(false);
+  const [liabilityForm, setLiabilityForm] = React.useState(DEFAULT_LIABILITY_FORM);
+
+  const loadDashboard = React.useCallback(async () => {
+    try {
+      const summary = await api.getDashboardSummary();
+      setData(summary);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to load dashboard");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  React.useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
+
+  const handleAddAsset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!assetForm.name.trim()) return;
+    if (assetForm.invested_amount <= 0) {
+      toast.error("Invested amount must be greater than zero.");
+      return;
+    }
+    if (assetForm.current_value < 0) {
+      toast.error("Current value cannot be negative.");
+      return;
+    }
+    setSavingAsset(true);
+    try {
+      await api.createHolding({
+        ...assetForm,
+        name: assetForm.name.trim(),
+        notes: assetForm.notes.trim(),
+      });
+      toast.success("Asset added to balance sheet");
+      setAssetOpen(false);
+      setAssetForm(DEFAULT_ASSET_FORM);
+      await loadDashboard();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to add asset");
+    } finally {
+      setSavingAsset(false);
+    }
+  };
+
+  const handleAddLiability = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!liabilityForm.name.trim()) return;
+    if (liabilityForm.outstanding_principal <= 0) {
+      toast.error("Outstanding principal must be greater than zero.");
+      return;
+    }
+    setSavingLiability(true);
+    try {
+      await api.createLiability({
+        ...liabilityForm,
+        name: liabilityForm.name.trim(),
+        lender: liabilityForm.lender.trim() || "HDFC Bank",
+        notes: liabilityForm.notes.trim(),
+      });
+      toast.success("Liability added to balance sheet");
+      setLiabilityOpen(false);
+      setLiabilityForm(DEFAULT_LIABILITY_FORM);
+      await loadDashboard();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to add liability");
+    } finally {
+      setSavingLiability(false);
+    }
+  };
 
   const openReport = async () => {
     try {
@@ -398,6 +532,8 @@ export default function DashboardPage() {
             totalValue={sheet.total_assets}
             rows={sheet.assets}
             href="/portfolio"
+            addLabel="Add Asset"
+            onAdd={() => setAssetOpen(true)}
           />
           <StackedBarChart
             rows={sheet.assets}
@@ -417,6 +553,8 @@ export default function DashboardPage() {
             totalValue={sheet.total_liabilities}
             rows={sheet.liabilities}
             href="/debt"
+            addLabel="Add Liability"
+            onAdd={() => setLiabilityOpen(true)}
           />
           <StackedBarChart
             rows={sheet.liabilities}
@@ -446,6 +584,308 @@ export default function DashboardPage() {
           </p>
         </div>
       </section>
+
+      {/* Add Asset Manually Modal */}
+      <Dialog open={assetOpen} onOpenChange={setAssetOpen}>
+        <DialogHeader>
+          <DialogTitle>Add Asset</DialogTitle>
+          <DialogDescription>
+            Manually add an asset to update your balance sheet and net worth.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleAddAsset} className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor="dash-asset-name">Asset Name</Label>
+            <Input
+              id="dash-asset-name"
+              required
+              placeholder="e.g., HDFC Bank Shares, Nifty 50 Index, Mumbai Flat"
+              value={assetForm.name}
+              onChange={(e) => setAssetForm({ ...assetForm, name: e.target.value })}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label htmlFor="dash-asset-class">Asset Class</Label>
+              <select
+                id="dash-asset-class"
+                className="flex h-9 w-full rounded-md border border-input bg-card px-3 text-sm"
+                value={assetForm.asset_class}
+                onChange={(e) =>
+                  setAssetForm({
+                    ...assetForm,
+                    asset_class: e.target.value as (typeof ASSET_CLASSES)[number],
+                  })
+                }
+              >
+                {ASSET_CLASSES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-muted-foreground">
+                Bucket: {getAssetBucketLabel(assetForm.asset_class)}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="dash-asset-plan">Plan Type</Label>
+              <select
+                id="dash-asset-plan"
+                className="flex h-9 w-full rounded-md border border-input bg-card px-3 text-sm"
+                value={assetForm.plan_type}
+                onChange={(e) =>
+                  setAssetForm({
+                    ...assetForm,
+                    plan_type: e.target.value as "Direct" | "Regular",
+                  })
+                }
+              >
+                <option value="Direct">Direct</option>
+                <option value="Regular">Regular</option>
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label htmlFor="dash-asset-invested">Invested Amount (₹)</Label>
+              <Input
+                id="dash-asset-invested"
+                type="number"
+                min={1}
+                required
+                className="font-mono"
+                value={assetForm.invested_amount}
+                onChange={(e) =>
+                  setAssetForm({ ...assetForm, invested_amount: Number(e.target.value) })
+                }
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="dash-asset-value">Current Value (₹)</Label>
+              <Input
+                id="dash-asset-value"
+                type="number"
+                min={0}
+                required
+                className="font-mono"
+                value={assetForm.current_value}
+                onChange={(e) =>
+                  setAssetForm({ ...assetForm, current_value: Number(e.target.value) })
+                }
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-1">
+              <Label htmlFor="dash-asset-ter">Expense %</Label>
+              <Input
+                id="dash-asset-ter"
+                type="number"
+                step="0.05"
+                min={0}
+                max={10}
+                className="font-mono"
+                value={assetForm.expense_ratio_pct}
+                onChange={(e) =>
+                  setAssetForm({ ...assetForm, expense_ratio_pct: Number(e.target.value) })
+                }
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="dash-asset-gross">Gross XIRR %</Label>
+              <Input
+                id="dash-asset-gross"
+                type="number"
+                step="0.1"
+                className="font-mono"
+                value={assetForm.gross_xirr_pct}
+                onChange={(e) =>
+                  setAssetForm({ ...assetForm, gross_xirr_pct: Number(e.target.value) })
+                }
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="dash-asset-net">Net XIRR %</Label>
+              <Input
+                id="dash-asset-net"
+                type="number"
+                step="0.1"
+                className="font-mono"
+                value={assetForm.net_xirr_pct}
+                onChange={(e) =>
+                  setAssetForm({ ...assetForm, net_xirr_pct: Number(e.target.value) })
+                }
+              />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="dash-asset-notes">Notes (optional)</Label>
+            <Input
+              id="dash-asset-notes"
+              placeholder="Optional context or account source"
+              value={assetForm.notes}
+              onChange={(e) => setAssetForm({ ...assetForm, notes: e.target.value })}
+            />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setAssetOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={savingAsset}>
+              {savingAsset ? "Adding..." : "Add Asset"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+
+      {/* Add Liability Manually Modal */}
+      <Dialog open={liabilityOpen} onOpenChange={setLiabilityOpen}>
+        <DialogHeader>
+          <DialogTitle>Add Liability</DialogTitle>
+          <DialogDescription>
+            Manually add a loan or liability to update your balance sheet and net worth.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleAddLiability} className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor="dash-liab-name">Liability / Loan Name</Label>
+            <Input
+              id="dash-liab-name"
+              required
+              placeholder="e.g., Home Loan, Car Loan, Personal Loan"
+              value={liabilityForm.name}
+              onChange={(e) => setLiabilityForm({ ...liabilityForm, name: e.target.value })}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label htmlFor="dash-liab-type">Loan Type</Label>
+              <select
+                id="dash-liab-type"
+                className="flex h-9 w-full rounded-md border border-input bg-card px-3 text-sm"
+                value={liabilityForm.loan_type}
+                onChange={(e) => {
+                  const loanType = e.target.value as (typeof LOAN_TYPES)[number];
+                  setLiabilityForm({
+                    ...liabilityForm,
+                    loan_type: loanType,
+                    tax_deductible:
+                      loanType === "Home Loan" || loanType === "Commercial Mortgage",
+                  });
+                }}
+              >
+                {LOAN_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-muted-foreground">
+                Bucket:{" "}
+                {getLiabilityBucketLabel(liabilityForm.loan_type, liabilityForm.remaining_months)}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="dash-liab-lender">Lender</Label>
+              <Input
+                id="dash-liab-lender"
+                value={liabilityForm.lender}
+                onChange={(e) => setLiabilityForm({ ...liabilityForm, lender: e.target.value })}
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="space-y-1">
+              <Label htmlFor="dash-liab-principal">Principal (₹)</Label>
+              <Input
+                id="dash-liab-principal"
+                type="number"
+                min={1}
+                required
+                className="font-mono"
+                value={liabilityForm.outstanding_principal}
+                onChange={(e) =>
+                  setLiabilityForm({
+                    ...liabilityForm,
+                    outstanding_principal: Number(e.target.value),
+                  })
+                }
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="dash-liab-rate">Rate (%)</Label>
+              <Input
+                id="dash-liab-rate"
+                type="number"
+                step="0.1"
+                min={0}
+                max={45}
+                className="font-mono"
+                value={liabilityForm.nominal_rate_pct}
+                onChange={(e) =>
+                  setLiabilityForm({ ...liabilityForm, nominal_rate_pct: Number(e.target.value) })
+                }
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="dash-liab-emi">EMI (₹)</Label>
+              <Input
+                id="dash-liab-emi"
+                type="number"
+                min={0}
+                className="font-mono"
+                value={liabilityForm.monthly_emi}
+                onChange={(e) =>
+                  setLiabilityForm({ ...liabilityForm, monthly_emi: Number(e.target.value) })
+                }
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="dash-liab-months">Months Left</Label>
+              <Input
+                id="dash-liab-months"
+                type="number"
+                min={1}
+                max={480}
+                className="font-mono"
+                value={liabilityForm.remaining_months}
+                onChange={(e) =>
+                  setLiabilityForm({ ...liabilityForm, remaining_months: Number(e.target.value) })
+                }
+              />
+            </div>
+          </div>
+          <label className="flex cursor-pointer items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
+            <input
+              type="checkbox"
+              checked={liabilityForm.tax_deductible}
+              onChange={(e) =>
+                setLiabilityForm({ ...liabilityForm, tax_deductible: e.target.checked })
+              }
+              className="size-3.5 accent-primary"
+            />
+            <span className="font-medium">Interest is tax-deductible</span>
+          </label>
+          <div className="space-y-1">
+            <Label htmlFor="dash-liab-notes">Notes (optional)</Label>
+            <Input
+              id="dash-liab-notes"
+              placeholder="Optional prepayment or rate notes"
+              value={liabilityForm.notes}
+              onChange={(e) => setLiabilityForm({ ...liabilityForm, notes: e.target.value })}
+            />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setLiabilityOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={savingLiability}>
+              {savingLiability ? "Adding..." : "Add Liability"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
 
       {/* Printable Client Advisory Report Modal */}
       <Dialog open={reportOpen} onOpenChange={setReportOpen}>

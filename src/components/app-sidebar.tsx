@@ -39,7 +39,7 @@ import type { UserInfo } from "@/lib/api";
 
 export const PORTAL_NAV_ITEMS = [
   { href: "/dashboard", label: "ROI Command", icon: LayoutDashboard, module: "Core" },
-  { href: "/value-investing", label: "Value Investing", icon: TrendingUp, module: "Mod 1" },
+  { href: "/stocks", label: "Stocks", icon: TrendingUp, module: "Mod 1" },
   { href: "/real-estate", label: "Mumbai Real Estate", icon: Building2, module: "Mod 2" },
   { href: "/portfolio", label: "Portfolio & Policy", icon: Briefcase, module: "Mod 3" },
   { href: "/debt", label: "Debt Recalibration", icon: Landmark, module: "Mod 4" },
@@ -96,7 +96,10 @@ export function AppSidebar({ user, onProvisionClick, onLogout }: AppSidebarProps
             <SidebarMenu>
               {PORTAL_NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
-                const active = pathname === item.href;
+                const active =
+                  pathname === item.href ||
+                  (item.href === "/stocks" &&
+                    (pathname.startsWith("/stocks/") || pathname.startsWith("/value-investing")));
                 return (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton

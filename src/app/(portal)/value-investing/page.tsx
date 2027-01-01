@@ -1,7 +1,10 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
+  ArrowLeft,
   CheckCircle2,
   FileUp,
   FunctionSquare,
@@ -30,7 +33,12 @@ import {
 import { api, type EquityThesisData } from "@/lib/api";
 import { formatINR, formatPct } from "@/lib/finance-math";
 
-export default function ValueInvestingPage() {
+function StockDetailContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const idParam = searchParams.get("id");
+  const tickerParam = searchParams.get("ticker");
+
   const [theses, setTheses] = React.useState<EquityThesisData[]>([]);
   const [selectedId, setSelectedId] = React.useState<number | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -42,6 +50,10 @@ export default function ValueInvestingPage() {
   const [terminalG, setTerminalG] = React.useState(5);
   const [exitPE, setExitPE] = React.useState(25);
   const [savingDcf, setSavingDcf] = React.useState(false);
+
+  // Shares owned inline editor (no buying price tracked)
+  const [sharesInput, setSharesInput] = React.useState("0");
+  const [savingPosition, setSavingPosition] = React.useState(false);
 
   // Custom ratio form
   const [ratioName, setRatioName] = React.useState("");
@@ -63,24 +75,116 @@ export default function ValueInvestingPage() {
     try {
       const list = await api.listTheses();
       setTheses(list);
-      if (list.length > 0 && selectedId === null) {
-        setSelectedId(list[0].id);
-      }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load equity dossiers");
+      toast.error(err instanceof Error ? err.message : "Failed to load stock details");
     } finally {
       setLoading(false);
     }
-  }, [selectedId]);
+  }, []);
 
   React.useEffect(() => {
     void loadTheses();
   }, [loadTheses]);
 
+  React.useEffect(() => {
+    if (theses.length === 0) return;
+    if (idParam) {
+      const parsed = Number(idParam);
+      const match = theses.find((t) => t.id === parsed);
+      if (match) {
+        setSelectedId(match.id);
+        return;
+      }
+    }
+    if (tickerParam) {
+      const match = theses.find((t) => t.ticker.toLowerCase() === tickerParam.toLowerCase());
+      if (match) {
+        setSelectedId(match.id);
+        return;
+      }
+    }
+    setSelectedId((prev) =>
+      prev !== null && theses.some((t) => t.id === prev) ? prev : theses[0].id
+    );
+  }, [theses, idParam, tickerParam]);
+
+  const handleSelectStock = (stockId: number) => {
+    setSelectedId(stockId);
+    router.replace(`/value-investing?id=${stockId}`, { scroll: false });
+  };
+
   const active = React.useMemo(
     () => theses.find((t) => t.id === selectedId) ?? theses[0] ?? null,
     [theses, selectedId]
   );
+
+  const handleToggleStatus = async () => {
+    if (!active) return;
+    const nextStatus = active.status === "Invested" ? "Watchlist" : "Invested";
+    const nextShares =
+      nextStatus === "Invested"
+        ? active.shares_owned > 0
+          ? active.shares_owned
+          : 100
+        : 0;
+    try {
+      const updated = await api.updateThesis(active.id, {
+        status: nextStatus,
+        shares_owned: nextShares,
+      });
+      setTheses((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+      toast.success(
+        updated.status === "Invested"
+          ? `${updated.ticker} moved to Portfolio (${updated.shares_owned.toLocaleString("en-IN")} shares)`
+          : `${updated.ticker} moved to Watchlist`
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update status");
+    }
+  };
+
+  const handleSaveShares = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!active) return;
+    const parsed = Number(sharesInput);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      toast.error("Enter a valid share count (0 or more).");
+      return;
+    }
+    setSavingPosition(true);
+    try {
+      const updated = await api.updateThesis(active.id, {
+        shares_owned: parsed,
+        status: parsed > 0 ? "Invested" : "Watchlist",
+      });
+      setTheses((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+      toast.success(
+        parsed > 0
+          ? `Updated position: ${parsed.toLocaleString("en-IN")} shares of ${updated.ticker}`
+          : `${updated.ticker} moved to Watchlist`
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update shares owned");
+    } finally {
+      setSavingPosition(false);
+    }
+  };
+
+  const handleToggleCircle = async () => {
+    if (!active) return;
+    const nextCircle = !(active.in_circle_of_competence ?? true);
+    try {
+      const updated = await api.updateThesis(active.id, { in_circle_of_competence: nextCircle });
+      setTheses((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+      toast.success(
+        nextCircle
+          ? `${updated.ticker} marked within Circle of Competence`
+          : `${updated.ticker} moved outside Circle of Competence`
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update circle of competence");
+    }
+  };
 
   React.useEffect(() => {
     if (!active) return;
@@ -89,6 +193,7 @@ export default function ValueInvestingPage() {
     setWacc(active.wacc_pct);
     setTerminalG(active.terminal_growth_pct);
     setExitPE(active.exit_pe_multiple);
+    setSharesInput(String(active.shares_owned ?? 0));
   }, [active]);
 
   const handleRecalculateDCF = async () => {
@@ -183,27 +288,56 @@ export default function ValueInvestingPage() {
   };
 
   if (loading) {
-    return <div className="py-12 text-center text-sm text-muted-foreground">Loading Value Investing Dossiers...</div>;
+    return (
+      <div className="py-12 text-center text-sm text-muted-foreground">
+        Loading Stock Detail...
+      </div>
+    );
   }
   if (!active) {
-    return <div className="py-12 text-center text-sm text-muted-foreground">No equity dossiers available.</div>;
+    return (
+      <div className="py-12 text-center space-y-3">
+        <p className="text-sm text-muted-foreground">No stocks available yet.</p>
+        <Button asChild size="sm" variant="outline">
+          <Link href="/stocks">
+            <ArrowLeft className="size-3.5" />
+            Go to Stocks
+          </Link>
+        </Button>
+      </div>
+    );
   }
+
+  const isInvested = active.status === "Invested";
+  const inCircle = active.in_circle_of_competence ?? true;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1.5">
+          <Link
+            href="/stocks"
+            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <ArrowLeft className="size-3.5" />
+            Back to Stocks
+          </Link>
           <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-            Module 1 · Primary Analytical Core
+            Stocks / {active.ticker} · Value Investing Detail
           </p>
-          <h1 className="text-2xl font-bold tracking-tight">Value Investing &amp; Conviction Dossier</h1>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {active.company_name}{" "}
+            <span className="font-mono text-lg font-normal text-muted-foreground">
+              ({active.ticker})
+            </span>
+          </h1>
         </div>
         <div className="flex flex-wrap gap-2">
           {theses.map((t) => (
             <button
               key={t.id}
               type="button"
-              onClick={() => setSelectedId(t.id)}
+              onClick={() => handleSelectStock(t.id)}
               className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 t.id === active.id
                   ? "border-primary bg-primary text-primary-foreground"
@@ -216,26 +350,147 @@ export default function ValueInvestingPage() {
         </div>
       </div>
 
-      {/* CompanyConvictionBanner */}
+      {/* CompanyConvictionBanner — Decision First (Undervalued/Buy vs Overvalued/Sell) */}
       <Card
         data-blueprint="<CompanyConvictionBanner/>"
-        className="border-2 border-primary/25 bg-card"
+        className={`border-2 bg-card overflow-hidden py-0 ${
+          active.valuation.valuation_label === "Undervalued"
+            ? "border-emerald-700/40"
+            : active.valuation.valuation_label === "Overvalued"
+              ? "border-[#c35b3f]/50"
+              : "border-[#ca9b4b]/45"
+        }`}
       >
-        <CardContent className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-center">
-          <div className="lg:col-span-5 space-y-1.5">
-            <div className="flex items-center gap-2">
-              <Badge variant="outline">{active.sector}</Badge>
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 px-6 py-4 ${
+            active.valuation.valuation_label === "Undervalued"
+              ? "bg-emerald-50/80 dark:bg-emerald-950/35"
+              : active.valuation.valuation_label === "Overvalued"
+                ? "bg-[#c35b3f]/10"
+                : "bg-[#ca9b4b]/10"
+          }`}
+        >
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
               <Badge
-                variant={
-                  active.valuation.signal === "5-Star Strong Buy"
-                    ? "default"
-                    : active.valuation.signal === "Trim"
-                      ? "destructive"
-                      : "secondary"
-                }
+                variant="outline"
+                className={`text-xs font-bold ${
+                  active.valuation.valuation_label === "Undervalued"
+                    ? "border-transparent bg-emerald-700 text-white"
+                    : active.valuation.valuation_label === "Overvalued"
+                      ? "border-transparent bg-[#c35b3f] text-white"
+                      : "border-[#ca9b4b]/60 bg-background text-[#8a6523] dark:text-[#e5c07b]"
+                }`}
               >
                 {active.valuation.signal}
               </Badge>
+              <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
+                {formatPct(active.valuation.margin_of_safety_pct, 1, true)} vs Intrinsic Value
+              </span>
+            </div>
+            <p className="text-sm font-medium text-foreground">
+              {isInvested ? (
+                active.valuation.valuation_label === "Undervalued" ? (
+                  <>
+                    You own{" "}
+                    <span className="font-mono font-bold">
+                      {(active.shares_owned ?? 0).toLocaleString("en-IN")} shares
+                    </span>{" "}
+                    of {active.ticker}. At today&apos;s price and business outlook, it is{" "}
+                    <span className="font-semibold text-emerald-700">good to keep and add</span>.
+                  </>
+                ) : active.valuation.valuation_label === "Overvalued" ? (
+                  <>
+                    You own{" "}
+                    <span className="font-mono font-bold">
+                      {(active.shares_owned ?? 0).toLocaleString("en-IN")} shares
+                    </span>{" "}
+                    of {active.ticker}. At today&apos;s price, it trades above intrinsic value —{" "}
+                    <span className="font-semibold text-[#c35b3f]">consider selling</span>.
+                  </>
+                ) : (
+                  <>
+                    You own{" "}
+                    <span className="font-mono font-bold">
+                      {(active.shares_owned ?? 0).toLocaleString("en-IN")} shares
+                    </span>{" "}
+                    of {active.ticker}. At today&apos;s price, it is fairly valued —{" "}
+                    <span className="font-semibold">hold existing shares</span>.
+                  </>
+                )
+              ) : active.valuation.valuation_label === "Undervalued" ? (
+                <>
+                  On your watchlist. At today&apos;s price and business outlook, {active.ticker} is{" "}
+                  <span className="font-semibold text-emerald-700">undervalued — good to buy</span>.
+                </>
+              ) : active.valuation.valuation_label === "Overvalued" ? (
+                <>
+                  On your watchlist. {active.ticker} trades above intrinsic value —{" "}
+                  <span className="font-semibold text-[#c35b3f]">overvalued, avoid buying</span>.
+                </>
+              ) : (
+                <>
+                  On your watchlist. {active.ticker} is fairly valued —{" "}
+                  <span className="font-semibold">wait for a better margin of safety</span>.
+                </>
+              )}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              Evaluated purely on today&apos;s price vs business intrinsic value &amp; future
+              outlook — buying price ignored.
+            </p>
+          </div>
+
+          <form onSubmit={handleSaveShares} className="flex flex-wrap items-center gap-2">
+            <Label htmlFor="detail-shares-owned" className="text-xs font-medium whitespace-nowrap">
+              Shares owned:
+            </Label>
+            <Input
+              id="detail-shares-owned"
+              type="number"
+              min={0}
+              step="any"
+              className="h-8 w-28 bg-background font-mono text-xs"
+              value={sharesInput}
+              onChange={(e) => setSharesInput(e.target.value)}
+            />
+            <Button type="submit" size="sm" variant="outline" className="h-8" disabled={savingPosition}>
+              {savingPosition ? "Saving..." : "Update"}
+            </Button>
+          </form>
+        </div>
+
+        <CardContent className="grid grid-cols-1 gap-5 py-5 lg:grid-cols-12 items-center">
+          <div className="lg:col-span-5 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline">{active.sector}</Badge>
+              <button
+                type="button"
+                onClick={() => void handleToggleStatus()}
+                className="cursor-pointer"
+                title="Click to switch between Portfolio and Watchlist"
+              >
+                <Badge variant={isInvested ? "default" : "secondary"}>
+                  {isInvested ? "In Portfolio" : "Watchlist"}
+                </Badge>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleToggleCircle()}
+                className="cursor-pointer"
+                title="Click to toggle Circle of Competence"
+              >
+                <Badge
+                  variant="outline"
+                  className={
+                    inCircle
+                      ? "border-emerald-700/40 text-emerald-700"
+                      : "text-muted-foreground"
+                  }
+                >
+                  {inCircle ? "Circle of Competence" : "Outside Circle"}
+                </Badge>
+              </button>
             </div>
             <h2 className="text-xl font-bold">
               {active.company_name}{" "}
@@ -250,29 +505,36 @@ export default function ValueInvestingPage() {
           </div>
           <div className="lg:col-span-7 grid grid-cols-2 gap-3 sm:grid-cols-4 font-mono tabular-nums">
             <div className="rounded-lg border bg-background p-3">
+              <p className="font-sans text-[11px] text-muted-foreground">Margin of Safety</p>
+              <p
+                className={`text-lg font-bold ${
+                  active.valuation.margin_of_safety_pct >= 5
+                    ? "text-emerald-700"
+                    : active.valuation.margin_of_safety_pct < -10
+                      ? "text-[#c35b3f]"
+                      : "text-foreground"
+                }`}
+              >
+                {formatPct(active.valuation.margin_of_safety_pct, 1, true)}
+              </p>
+              <p className="font-sans text-[10px] text-muted-foreground">
+                {active.valuation.valuation_label}
+              </p>
+            </div>
+            <div className="rounded-lg border bg-background p-3">
               <p className="font-sans text-[11px] text-muted-foreground">CMP / IV₀ Today</p>
               <p className="text-base font-bold">{formatINR(active.current_price)}</p>
               <p className="text-xs text-primary">IV₀ {formatINR(active.valuation.intrinsic_value_today)}</p>
             </div>
             <div className="rounded-lg border bg-background p-3">
-              <p className="font-sans text-[11px] text-muted-foreground">Margin of Safety</p>
-              <p
-                className={`text-lg font-bold ${
-                  active.valuation.margin_of_safety_pct >= 0 ? "text-emerald-700" : "text-[#c35b3f]"
-                }`}
-              >
-                {formatPct(active.valuation.margin_of_safety_pct, 1, true)}
-              </p>
-            </div>
-            <div className="rounded-lg border bg-background p-3">
-              <p className="font-sans text-[11px] text-muted-foreground">3Y Target (CAGR)</p>
+              <p className="font-sans text-[11px] text-muted-foreground">3Y Business Value</p>
               <p className="text-base font-bold">{formatINR(active.valuation.target_price_3y)}</p>
               <p className="text-xs text-emerald-700">
                 {formatPct(active.valuation.implied_cagr_3y_pct, 1)} / yr
               </p>
             </div>
             <div className="rounded-lg border bg-background p-3">
-              <p className="font-sans text-[11px] text-muted-foreground">5Y Target (CAGR)</p>
+              <p className="font-sans text-[11px] text-muted-foreground">5Y Business Value</p>
               <p className="text-base font-bold">{formatINR(active.valuation.target_price_5y)}</p>
               <p className="text-xs text-emerald-700">
                 {formatPct(active.valuation.implied_cagr_5y_pct, 1)} / yr
@@ -616,5 +878,19 @@ export default function ValueInvestingPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+export default function ValueInvestingPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="py-12 text-center text-sm text-muted-foreground">
+          Loading Stock Detail...
+        </div>
+      }
+    >
+      <StockDetailContent />
+    </React.Suspense>
   );
 }

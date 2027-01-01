@@ -42,7 +42,10 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     equity_hurdle_pct: 15.0,
   });
 
-  const activeItem = PORTAL_NAV_ITEMS.find((item) => item.href === pathname);
+  const isStockDetail = pathname.startsWith("/value-investing");
+  const activeItem = isStockDetail
+    ? { href: "/value-investing", label: "Stock Detail", module: "Mod 1" }
+    : PORTAL_NAV_ITEMS.find((item) => item.href === pathname);
 
   const handleLogout = async () => {
     await logout();

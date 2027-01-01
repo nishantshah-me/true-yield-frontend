@@ -188,6 +188,9 @@ export interface EquityThesisData {
   ticker: string;
   company_name: string;
   sector: string;
+  status: "Invested" | "Watchlist";
+  shares_owned: number;
+  in_circle_of_competence: boolean;
   current_price: number;
   diluted_shares_cr: number;
   base_revenue_cr: number;
@@ -224,6 +227,8 @@ export interface EquityThesisData {
     pv_terminal_ev_cr: number;
     enterprise_value_cr: number;
     net_cash_per_share: number;
+    valuation_label: "Undervalued" | "Fair Value" | "Overvalued";
+    action: "Strong Buy" | "Buy" | "Hold" | "Sell";
     signal: string;
     projections: {
       year: number;
@@ -548,8 +553,16 @@ export const api = {
   getDashboardSummary: () => apiRequest<DashboardSummary>("/api/v1/dashboard/summary"),
   getClientReport: () => apiRequest<DashboardSummary>("/api/v1/dashboard/report"),
 
-  // Module 1: Value Investing
+  // Module 1: Stocks & Value Investing Detail
   listTheses: () => apiRequest<EquityThesisData[]>("/api/v1/value-investing/theses"),
+  getThesis: (id: number) => apiRequest<EquityThesisData>(`/api/v1/value-investing/theses/${id}`),
+  createThesis: (payload: Record<string, unknown>) =>
+    apiRequest<EquityThesisData>("/api/v1/value-investing/theses", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteThesis: (id: number) =>
+    apiRequest<void>(`/api/v1/value-investing/theses/${id}`, { method: "DELETE" }),
   updateThesis: (id: number, payload: Partial<EquityThesisData>) =>
     apiRequest<EquityThesisData>(`/api/v1/value-investing/theses/${id}`, {
       method: "PATCH",
