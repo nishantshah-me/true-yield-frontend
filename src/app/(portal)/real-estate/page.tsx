@@ -61,7 +61,6 @@ export default function RealEstatePage() {
         expected_appreciation_cagr_pct: appreciationPct,
         expected_monthly_rent: monthlyRent,
         milestones: override?.milestones ?? milestones,
-        fd_benchmark_pct: 7.0,
       });
       setEvaluation(ev);
     } catch (err) {
@@ -127,7 +126,6 @@ export default function RealEstatePage() {
         expected_appreciation_cagr_pct: appreciationPct,
         expected_monthly_rent: monthlyRent,
         milestones,
-        fd_benchmark_pct: 7.0,
       });
       setProjectId(saved.id);
       setEvaluation(saved.evaluation);
@@ -291,8 +289,13 @@ export default function RealEstatePage() {
                 </CardDescription>
               </div>
               {evaluation && (
-                <Badge variant={evaluation.passed_fd_test ? "default" : "destructive"}>
-                  {evaluation.passed_fd_test ? "BEATS FD FLOOR" : "BELOW FD FLOOR"}
+                <Badge
+                  variant={evaluation.passed_benchmark ? "outline" : "destructive"}
+                  className={evaluation.passed_benchmark ? "border-emerald-700/40 text-emerald-700" : ""}
+                >
+                  {evaluation.passed_benchmark
+                    ? `BENCHMARK PASS (${evaluation.benchmark_pct}%)`
+                    : `BELOW BENCHMARK (${evaluation.benchmark_pct}%)`}
                 </Badge>
               )}
             </div>

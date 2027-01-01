@@ -723,7 +723,7 @@ export function FDLitmusEngine({ portalMode = false, onFindingSaved }: FDLitmusE
                   </div>
                   <div className="h-6 w-full overflow-hidden rounded-md bg-secondary">
                     <div
-                      className="h-full rounded-md bg-[#263e36] transition-all duration-300"
+                      className="h-full rounded-md bg-primary transition-all duration-300"
                       style={{ width: `${fdPctWidth}%` }}
                     />
                   </div>

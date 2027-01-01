@@ -91,8 +91,8 @@ export default function PortfolioPage() {
           </p>
           <h1 className="text-2xl font-bold tracking-tight">Portfolio XIRR &amp; Policy Audit</h1>
           <p className="text-sm text-muted-foreground">
-            Every holding is scored strictly 1–5★ on net post-expense XIRR vs your FD floor and
-            hurdle rate—never external marketing ratings.
+            Every holding is scored strictly 1–5★ on net post-expense XIRR against your configured
+            benchmark rate—never external marketing ratings.
           </p>
         </div>
         <Button type="button" onClick={() => setAddOpen(true)}>
@@ -121,7 +121,7 @@ export default function PortfolioPage() {
                 {formatPct(data.summary.weighted_net_xirr_pct)}
               </p>
               <p className="text-[11px] text-muted-foreground">
-                FD Floor: {data.fd_benchmark_pct}% · Hurdle: {data.equity_hurdle_pct}%
+                Benchmark: {data.benchmark_pct ?? data.equity_hurdle_pct}%
               </p>
             </CardContent>
           </Card>
@@ -136,9 +136,9 @@ export default function PortfolioPage() {
           </Card>
           <Card className="py-4">
             <CardContent className="space-y-1">
-              <p className="text-xs text-muted-foreground">FD-Failing Items</p>
+              <p className="text-xs text-muted-foreground">Below Benchmark</p>
               <p className="font-mono text-xl font-bold tabular-nums text-[#c35b3f]">
-                {data.summary.failing_fd_count}
+                {data.summary.below_benchmark_count ?? data.summary.failing_fd_count}
               </p>
               <p className="text-[11px] text-muted-foreground">Flagged for exit review</p>
             </CardContent>
@@ -182,7 +182,7 @@ export default function PortfolioPage() {
                 <TableHead className="text-right">Fee Drag</TableHead>
                 <TableHead className="text-right">Net XIRR</TableHead>
                 <TableHead>Rating</TableHead>
-                <TableHead>FD Litmus</TableHead>
+                <TableHead>Benchmark</TableHead>
                 <TableHead>Action Flag</TableHead>
                 <TableHead />
               </TableRow>
@@ -204,7 +204,7 @@ export default function PortfolioPage() {
                   </TableCell>
                   <TableCell
                     className={`text-right font-bold ${
-                      h.passed_fd ? "text-emerald-700" : "text-[#c35b3f]"
+                      h.passed_benchmark ? "text-emerald-700" : "text-[#c35b3f]"
                     }`}
                   >
                     {formatPct(h.net_xirr_pct)}
@@ -223,10 +223,12 @@ export default function PortfolioPage() {
                   </TableCell>
                   <TableCell className="font-sans">
                     <Badge
-                      variant={h.passed_fd ? "outline" : "destructive"}
-                      className="text-[10px]"
+                      variant={h.passed_benchmark ? "outline" : "destructive"}
+                      className={`text-[10px] ${
+                        h.passed_benchmark ? "border-emerald-700/40 text-emerald-700" : ""
+                      }`}
                     >
-                      {h.passed_fd ? "PASS FD" : "FAIL FD"}
+                      {h.passed_benchmark ? "PASS" : "FAIL"}
                     </Badge>
                   </TableCell>
                   <TableCell className="font-sans">
@@ -262,7 +264,7 @@ export default function PortfolioPage() {
         <DialogHeader>
           <DialogTitle>Add Portfolio Holding / Policy</DialogTitle>
           <DialogDescription>
-            Automatically computes FD Litmus verdict and 1–5★ TrueYield rating.
+            Automatically checks against your configured benchmark and computes 1–5★ TrueYield rating.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleAdd} className="space-y-3">

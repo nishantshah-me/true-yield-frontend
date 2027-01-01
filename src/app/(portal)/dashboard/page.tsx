@@ -2,21 +2,11 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  FileText,
-  Printer,
-  ShieldAlert,
-  Star,
-  TrendingUp,
-} from "lucide-react";
+import { FileText, Printer } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogDescription,
@@ -34,6 +24,308 @@ import {
 } from "@/components/ui/table";
 import { api, type DashboardSummary } from "@/lib/api";
 import { formatINR, formatPct } from "@/lib/finance-math";
+
+interface BalanceSheetRow {
+  category: string;
+  amount: number;
+  share_pct: number;
+  included_types: string[];
+}
+
+const ASSET_COLORS = ["#92b578", "#4f786d", "#7ea065"];
+const LIABILITY_COLORS = ["#92b578", "#4f786d"];
+
+function formatRupeeSpaced(value: number): string {
+  const abs = Math.round(Math.abs(value));
+  const formatted = abs.toLocaleString("en-IN");
+  return value < 0 ? `-₹ ${formatted}` : `₹ ${formatted}`;
+}
+
+function computeNiceAxis(maxValue: number, segments = 4): { max: number; ticks: number[] } {
+  if (!Number.isFinite(maxValue) || maxValue <= 0) {
+    const fallbackStep = 25000;
+    return {
+      max: fallbackStep * segments,
+      ticks: Array.from({ length: segments + 1 }, (_, i) => i * fallbackStep),
+    };
+  }
+  const rawStep = maxValue / segments;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const normalized = rawStep / magnitude;
+  const candidates = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10];
+  const niceNorm = candidates.find((c) => c >= normalized) ?? 10;
+  const step = niceNorm * magnitude;
+  return {
+    max: step * segments,
+    ticks: Array.from({ length: segments + 1 }, (_, i) => Math.round(i * step)),
+  };
+}
+
+function deriveFallbackBalanceSheet(data: DashboardSummary) {
+  const fixedClasses = new Set(["Real Estate", "Property", "Commercial Real Estate", "Fixed Asset"]);
+  const liquidClasses = new Set([
+    "Equity",
+    "Mutual Fund",
+    "SGB",
+    "ETF",
+    "Bond",
+    "Debt Fund",
+    "Cash",
+    "Fixed Deposit",
+    "FD",
+  ]);
+  const buckets = [
+    { category: "Large and fixed assets", amount: 0, types: new Set<string>() },
+    { category: "Liquid assets", amount: 0, types: new Set<string>() },
+    { category: "Policies & other assets", amount: 0, types: new Set<string>() },
+  ];
+  for (const bar of data.asset_class_bars) {
+    const target = fixedClasses.has(bar.asset_class)
+      ? buckets[0]
+      : liquidClasses.has(bar.asset_class)
+        ? buckets[1]
+        : buckets[2];
+    target.amount += bar.current_value;
+    target.types.add(bar.asset_class);
+  }
+  const totalAssets = data.kpis.total_assets;
+  const totalLiabilities = data.kpis.total_debt;
+
+  return {
+    assets: buckets.map((b) => ({
+      category: b.category,
+      amount: b.amount,
+      share_pct: totalAssets > 0 ? Number(((b.amount / totalAssets) * 100).toFixed(1)) : 0,
+      included_types: Array.from(b.types).sort(),
+    })),
+    liabilities: [
+      {
+        category: "Long-term liabilities",
+        amount: totalLiabilities,
+        share_pct: totalLiabilities > 0 ? 100 : 0,
+        included_types: [] as string[],
+      },
+      {
+        category: "Short-term liabilities",
+        amount: 0,
+        share_pct: 0,
+        included_types: [] as string[],
+      },
+    ],
+    total_assets: totalAssets,
+    total_liabilities: totalLiabilities,
+    net_worth: data.kpis.net_worth,
+  };
+}
+
+interface StackedBarChartProps {
+  rows: BalanceSheetRow[];
+  total: number;
+  colors: string[];
+  href: string;
+}
+
+function StackedBarChart({ rows, total, colors, href }: StackedBarChartProps) {
+  const [hoveredIdx, setHoveredIdx] = React.useState<number | null>(null);
+  const { max, ticks } = React.useMemo(() => computeNiceAxis(total, 4), [total]);
+  const hoveredRow = hoveredIdx !== null ? rows[hoveredIdx] : null;
+
+  return (
+    <div className="w-full pt-2">
+      {/* Legend */}
+      <div className="mb-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13px] text-foreground">
+        {rows.map((row, idx) => (
+          <div
+            key={row.category}
+            className="flex items-center gap-2 cursor-default"
+            onMouseEnter={() => setHoveredIdx(idx)}
+            onMouseLeave={() => setHoveredIdx(null)}
+          >
+            <span
+              className="inline-block size-3.5 shrink-0"
+              style={{ backgroundColor: colors[idx % colors.length] }}
+            />
+            <span className="leading-none">{row.category}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Plot area */}
+      <div className="relative px-6 sm:px-8">
+        <div className="relative h-28 w-full">
+          {/* Vertical gridlines (major ticks) */}
+          {ticks.map((tick, i) => {
+            const pct = (i / (ticks.length - 1)) * 100;
+            return (
+              <div
+                key={tick}
+                className="pointer-events-none absolute top-0 bottom-0"
+                style={{ left: `${pct}%` }}
+              >
+                <div
+                  className={
+                    i === 0
+                      ? "h-full w-[2px] -translate-x-px bg-[#222823] dark:bg-foreground"
+                      : "h-full w-px bg-[#b8bdb5] dark:bg-border"
+                  }
+                />
+              </div>
+            );
+          })}
+
+          {/* Minor midpoint ticks (above and below the bar) */}
+          {ticks.slice(0, -1).map((tick, i) => {
+            const midPct = ((i + 0.5) / (ticks.length - 1)) * 100;
+            return (
+              <React.Fragment key={`mid-${tick}`}>
+                <div
+                  className="pointer-events-none absolute top-0 h-4 w-px bg-[#222823]/75 dark:bg-foreground/60"
+                  style={{ left: `${midPct}%` }}
+                />
+                <div
+                  className="pointer-events-none absolute bottom-0 h-4 w-px bg-[#222823]/75 dark:bg-foreground/60"
+                  style={{ left: `${midPct}%` }}
+                />
+              </React.Fragment>
+            );
+          })}
+
+          {/* Horizontal stacked bar */}
+          <Link
+            href={href}
+            className="absolute inset-y-4 left-0 right-0 flex items-stretch overflow-visible"
+            aria-label={`View breakdown in ${href}`}
+          >
+            {rows.map((row, idx) => {
+              const widthPct = max > 0 ? Math.max(0, (row.amount / max) * 100) : 0;
+              if (widthPct <= 0) return null;
+              const isDimmed = hoveredIdx !== null && hoveredIdx !== idx;
+              return (
+                <div
+                  key={row.category}
+                  className="relative h-full transition-opacity duration-150"
+                  style={{
+                    width: `${widthPct}%`,
+                    backgroundColor: colors[idx % colors.length],
+                    opacity: isDimmed ? 0.45 : 1,
+                  }}
+                  onMouseEnter={() => setHoveredIdx(idx)}
+                  onMouseLeave={() => setHoveredIdx(null)}
+                />
+              );
+            })}
+          </Link>
+
+          {/* Subtle hover readout */}
+          {hoveredRow && (
+            <div className="pointer-events-none absolute -top-10 left-1/2 z-10 w-max max-w-[min(90vw,360px)] -translate-x-1/2 rounded border border-[#c9cfc4] bg-card px-2.5 py-1 text-center text-xs shadow-sm dark:border-border">
+              <span className="font-medium">{hoveredRow.category}:</span>{" "}
+              <span className="font-mono tabular-nums font-semibold">
+                {formatRupeeSpaced(hoveredRow.amount)}
+              </span>{" "}
+              <span className="text-muted-foreground">({hoveredRow.share_pct}%)</span>
+              {hoveredRow.included_types.length > 0 && (
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {hoveredRow.included_types.join(", ")}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* X-axis tick labels */}
+        <div className="relative mt-2.5 h-5 w-full">
+          {ticks.map((tick, i) => {
+            const pct = (i / (ticks.length - 1)) * 100;
+            return (
+              <span
+                key={`label-${tick}`}
+                className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-center text-[10px] sm:text-[11px] xl:text-xs font-normal text-foreground tabular-nums"
+                style={{ left: `${pct}%` }}
+              >
+                {formatRupeeSpaced(tick)}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface BalanceSheetTableProps {
+  title: string;
+  headerLeft: string;
+  headerRight: string;
+  totalLabel: string;
+  totalValue: number;
+  rows: BalanceSheetRow[];
+  href: string;
+}
+
+function BalanceSheetTable({
+  title,
+  headerLeft,
+  headerRight,
+  totalLabel,
+  totalValue,
+  rows,
+  href,
+}: BalanceSheetTableProps) {
+  return (
+    <div className="w-full">
+      <h2 className="mb-4 text-center text-lg font-medium tracking-tight text-foreground">
+        {title}
+      </h2>
+      <div className="overflow-hidden border border-[#c8cec4] dark:border-border">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="bg-[#92b578] text-[#111815] dark:bg-[#4e6f3d] dark:text-[#f2f6ef]">
+              <th className="px-3.5 py-2.5 text-left font-semibold">{headerLeft}</th>
+              <th className="px-3.5 py-2.5 text-right font-semibold">{headerRight}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, idx) => {
+              const subtitle = row.included_types.length > 0 ? row.included_types.join(", ") : "";
+              return (
+                <tr
+                  key={row.category}
+                  className={
+                    idx % 2 === 0
+                      ? "bg-[#e7e8e4] dark:bg-muted/60"
+                      : "bg-white dark:bg-card"
+                  }
+                >
+                  <td
+                    className="border-t border-r border-[#cfd4cb] px-3.5 py-2.5 font-medium text-foreground dark:border-border"
+                    title={subtitle || undefined}
+                  >
+                    <Link href={href} className="block hover:underline underline-offset-2">
+                      {row.category}
+                    </Link>
+                  </td>
+                  <td className="border-t border-[#cfd4cb] px-3.5 py-2.5 text-right tabular-nums text-foreground dark:border-border">
+                    {formatRupeeSpaced(row.amount)}
+                  </td>
+                </tr>
+              );
+            })}
+            <tr className="bg-white font-semibold text-foreground dark:bg-card">
+              <td className="border-t border-r border-[#cfd4cb] px-3.5 py-2.5 text-right dark:border-border">
+                {totalLabel}
+              </td>
+              <td className="border-t border-[#cfd4cb] px-3.5 py-2.5 text-right tabular-nums dark:border-border">
+                {formatRupeeSpaced(totalValue)}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
 
 export default function DashboardPage() {
   const [data, setData] = React.useState<DashboardSummary | null>(null);
@@ -60,265 +352,100 @@ export default function DashboardPage() {
   };
 
   if (loading) {
-    return <div className="py-12 text-center text-sm text-muted-foreground">Loading ROI Command...</div>;
+    return (
+      <div className="py-16 text-center text-sm text-muted-foreground">
+        Loading balance sheet...
+      </div>
+    );
   }
   if (!data) {
-    return <div className="py-12 text-center text-sm text-destructive">Unable to load dashboard data.</div>;
+    return (
+      <div className="py-16 text-center text-sm text-destructive">
+        Unable to load dashboard data.
+      </div>
+    );
   }
 
-  const maxXirr = Math.max(
-    data.client.equity_hurdle_pct + 4,
-    ...data.asset_class_bars.map((b) => b.net_xirr_pct)
-  );
+  const sheet = data.balance_sheet ?? deriveFallbackBalanceSheet(data);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-            {data.client.client_code} · {data.client.city}
-          </p>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Client ROI Command — {data.client.full_name}
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            FD Floor: <span className="font-mono">{data.client.fd_benchmark_pct}%</span> · Equity
-            Hurdle: <span className="font-mono">{data.client.equity_hurdle_pct}%</span> · Tax Slab:{" "}
-            <span className="font-mono">{data.client.tax_bracket_pct}%</span>
-          </p>
+    <div className="mx-auto w-full max-w-[1200px] space-y-6 py-2">
+      {/* Minimal header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 no-print">
+        <div className="text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">{data.client.full_name}</span>
+          {" · "}
+          <span className="font-mono">{data.client.client_code}</span>
         </div>
-        <Button type="button" onClick={openReport}>
-          <FileText className="size-4" />
-          Export PDF Client Report
+        <Button type="button" variant="outline" size="sm" onClick={openReport}>
+          <FileText className="size-3.5" />
+          Export PDF Report
         </Button>
       </div>
 
-      {/* KPIStripGrid cols={4} */}
-      <div
-        data-blueprint="<KPIStripGrid cols={4}/>"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      {/* Main two-column balance sheet */}
+      <section
+        aria-label="Personal Balance Sheet"
+        className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-0"
       >
-        <Card className="py-4">
-          <CardContent className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">Total Net Worth</p>
-            <p className="font-mono text-2xl font-bold tabular-nums">
-              {formatINR(data.kpis.net_worth, true)}
-            </p>
-            <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
-              Assets {formatINR(data.kpis.total_assets, true)} · Debt{" "}
-              {formatINR(data.kpis.total_debt, true)}
-            </p>
-          </CardContent>
-        </Card>
+        {/* Left: Total Assets */}
+        <div className="flex flex-col justify-between gap-10 lg:border-r lg:border-[#c8c8be] lg:pr-10 dark:lg:border-border">
+          <BalanceSheetTable
+            title="Total Assets"
+            headerLeft="Asset Category"
+            headerRight="Asset Value"
+            totalLabel="Total assets"
+            totalValue={sheet.total_assets}
+            rows={sheet.assets}
+            href="/portfolio"
+          />
+          <StackedBarChart
+            rows={sheet.assets}
+            total={sheet.total_assets}
+            colors={ASSET_COLORS}
+            href="/portfolio"
+          />
+        </div>
 
-        <Card className="py-4">
-          <CardContent className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">Portfolio Net XIRR</p>
-            <p className="font-mono text-2xl font-bold tabular-nums text-emerald-700">
-              {formatPct(data.kpis.portfolio_net_xirr_pct)}
-            </p>
-            <p className="font-mono text-[11px] text-emerald-700 tabular-nums">
-              +{data.kpis.fd_spread_bps} bps above FD floor
-            </p>
-          </CardContent>
-        </Card>
+        {/* Right: Total Liabilities */}
+        <div className="flex flex-col justify-between gap-10 lg:pl-10">
+          <BalanceSheetTable
+            title="Total Liabilities"
+            headerLeft="Debt Category"
+            headerRight="Liabilities"
+            totalLabel="Total liabilities"
+            totalValue={sheet.total_liabilities}
+            rows={sheet.liabilities}
+            href="/debt"
+          />
+          <StackedBarChart
+            rows={sheet.liabilities}
+            total={sheet.total_liabilities}
+            colors={LIABILITY_COLORS}
+            href="/debt"
+          />
+        </div>
+      </section>
 
-        <Card className="py-4">
-          <CardContent className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">TrueYield Star Rating</p>
-            <div className="flex items-center gap-2">
-              <p className="font-mono text-2xl font-bold tabular-nums">
-                {data.kpis.trueyield_star_rating.toFixed(1)}
-              </p>
-              <div className="flex text-[#ca9b4b]">
-                {[1, 2, 3, 4, 5].map((i) => (
-                  <Star
-                    key={i}
-                    className={`size-4 ${
-                      i <= Math.round(data.kpis.trueyield_star_rating) ? "fill-[#ca9b4b]" : "opacity-25"
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
-            <p className="text-[11px] text-muted-foreground">Capital-weighted post-expense XIRR</p>
-          </CardContent>
-        </Card>
-
-        <Card className="py-4">
-          <CardContent className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">Interest Savings Potential</p>
-            <p className="font-mono text-2xl font-bold tabular-nums text-[#c35b3f]">
-              {formatINR(data.kpis.annual_debt_savings_potential, true)}/yr
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              {data.kpis.active_alerts_count} action items ·{" "}
-              {data.kpis.kill_switch_active
-                ? "Kill-Switch ON"
-                : `${data.kpis.live_algo_count} Algos LIVE`}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Asset Class XIRR Bars */}
-        <Card className="lg:col-span-7">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Asset Class Net XIRR vs FD Benchmark</CardTitle>
-            <CardDescription>
-              Capital-weighted post-cost returns benchmarked against {data.client.fd_benchmark_pct}% FD
-              floor and {data.client.equity_hurdle_pct}% equity hurdle.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {data.asset_class_bars.map((bar) => {
-              const width = Math.max(5, Math.min(100, (bar.net_xirr_pct / maxXirr) * 100));
-              const fdLinePct = Math.min(100, (data.client.fd_benchmark_pct / maxXirr) * 100);
-              return (
-                <div key={bar.asset_class} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium">
-                      {bar.asset_class}{" "}
-                      <span className="font-mono text-muted-foreground tabular-nums">
-                        ({bar.allocation_pct}% · {formatINR(bar.current_value, true)})
-                      </span>
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <Badge
-                        variant={bar.passed_fd ? "outline" : "destructive"}
-                        className="text-[10px]"
-                      >
-                        {bar.passed_fd ? "PASS FD" : "FAIL FD"}
-                      </Badge>
-                      <span className="font-mono font-bold tabular-nums w-14 text-right">
-                        {formatPct(bar.net_xirr_pct)}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="relative h-5 w-full overflow-hidden rounded-md bg-secondary">
-                    <div
-                      className={`h-full rounded-md ${
-                        bar.passed_fd ? "bg-[#263e36]" : "bg-[#c35b3f]"
-                      }`}
-                      style={{ width: `${width}%` }}
-                    />
-                    <div
-                      className="absolute top-0 bottom-0 w-0.5 bg-[#ca9b4b]"
-                      style={{ left: `${fdLinePct}%` }}
-                      title={`FD Floor ${data.client.fd_benchmark_pct}%`}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-            <p className="text-[11px] text-muted-foreground">
-              Amber vertical marker indicates the {data.client.fd_benchmark_pct}% safe Bank FD floor.
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* ActionableAlertsPanel */}
-        <Card data-blueprint="<ActionableAlertsPanel/>" className="lg:col-span-5">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ShieldAlert className="size-4 text-[#c35b3f]" />
-              Actionable Recalibration Alerts
-            </CardTitle>
-            <CardDescription>Auto-detected from FD tests, fees, debt, and DCF triggers.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2.5">
-            {data.alerts.map((alert, idx) => (
-              <Link
-                key={`${alert.category}-${idx}`}
-                href={alert.href}
-                className="block rounded-lg border p-3 transition-colors hover:bg-accent/60"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    {alert.severity === "critical" ? (
-                      <AlertTriangle className="size-3.5 text-[#c35b3f]" />
-                    ) : alert.severity === "positive" ? (
-                      <CheckCircle2 className="size-3.5 text-emerald-700" />
-                    ) : (
-                      <TrendingUp className="size-3.5 text-[#ca9b4b]" />
-                    )}
-                    <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      {alert.category}
-                    </span>
-                  </div>
-                  <ArrowRight className="size-3.5 text-muted-foreground" />
-                </div>
-                <p className="mt-1 text-sm font-semibold">{alert.title}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">{alert.detail}</p>
-              </Link>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Conviction Highlights */}
-      <Card>
-        <CardHeader className="pb-2">
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle className="text-base">Value Investing Conviction Watchlist</CardTitle>
-              <CardDescription>
-                Multi-horizon intrinsic value snapshots synced from Module 1.
-              </CardDescription>
-            </div>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/value-investing">Open Dossiers</Link>
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Company</TableHead>
-                <TableHead className="text-right">CMP</TableHead>
-                <TableHead className="text-right">IV₀ (Today)</TableHead>
-                <TableHead className="text-right">Margin of Safety</TableHead>
-                <TableHead className="text-right">3Y Target</TableHead>
-                <TableHead className="text-right">5Y Target</TableHead>
-                <TableHead className="text-center">Credibility</TableHead>
-                <TableHead>Signal</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="font-mono text-xs tabular-nums">
-              {data.conviction_highlights.map((h) => (
-                <TableRow key={h.id}>
-                  <TableCell className="font-sans">
-                    <div className="font-semibold">{h.ticker}</div>
-                    <div className="text-[11px] text-muted-foreground">{h.company_name}</div>
-                  </TableCell>
-                  <TableCell className="text-right">{formatINR(h.current_price)}</TableCell>
-                  <TableCell className="text-right">{formatINR(h.intrinsic_value_today)}</TableCell>
-                  <TableCell
-                    className={`text-right font-semibold ${
-                      h.margin_of_safety_pct >= 0 ? "text-emerald-700" : "text-[#c35b3f]"
-                    }`}
-                  >
-                    {formatPct(h.margin_of_safety_pct, 1, true)}
-                  </TableCell>
-                  <TableCell className="text-right">{formatINR(h.target_price_3y)}</TableCell>
-                  <TableCell className="text-right">{formatINR(h.target_price_5y)}</TableCell>
-                  <TableCell className="text-center">{h.credibility_score.toFixed(1)} / 10</TableCell>
-                  <TableCell className="font-sans">
-                    <Badge
-                      variant={h.signal === "5-Star Strong Buy" ? "default" : "secondary"}
-                      className="text-[10px]"
-                    >
-                      {h.signal}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      {/* Bottom Total Net Worth Strip */}
+      <section
+        aria-label="Total Net Worth"
+        className="mt-10 border-t border-[#2d332e] border-b-[3px] border-b-[#2d332e] px-4 py-4 sm:px-6 dark:border-foreground/75 dark:border-b-foreground/90"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4 sm:grid sm:grid-cols-3">
+          <div className="hidden sm:block" />
+          <p className="text-xl font-medium tracking-tight text-foreground sm:text-center sm:text-2xl">
+            Total Net Worth:
+          </p>
+          <p
+            className={`text-right text-xl font-medium tabular-nums sm:text-2xl ${
+              sheet.net_worth < 0 ? "text-destructive" : "text-foreground"
+            }`}
+          >
+            {formatRupeeSpaced(sheet.net_worth)}
+          </p>
+        </div>
+      </section>
 
       {/* Printable Client Advisory Report Modal */}
       <Dialog open={reportOpen} onOpenChange={setReportOpen}>
@@ -330,37 +457,47 @@ export default function DashboardPage() {
         </DialogHeader>
         {reportData && (
           <div className="space-y-4 text-xs">
-            <div className="rounded-lg border bg-secondary/40 p-3 flex justify-between">
+            <div className="flex justify-between rounded-lg border bg-secondary/40 p-3">
               <div>
-                <p className="font-bold text-sm">{reportData.client.full_name}</p>
-                <p className="text-muted-foreground">{reportData.client.client_code} · {reportData.client.city}</p>
+                <p className="text-sm font-bold">{reportData.client.full_name}</p>
+                <p className="text-muted-foreground">
+                  {reportData.client.client_code} · {reportData.client.city}
+                </p>
               </div>
               <div className="text-right font-mono tabular-nums">
                 <p className="font-bold">Net Worth: {formatINR(reportData.kpis.net_worth, true)}</p>
-                <p className="text-emerald-700">XIRR: {formatPct(reportData.kpis.portfolio_net_xirr_pct)}</p>
+                <p className="text-emerald-700">
+                  XIRR: {formatPct(reportData.kpis.portfolio_net_xirr_pct)}
+                </p>
               </div>
             </div>
 
             <div>
-              <p className="font-semibold mb-1.5">Advisor Mandate Notes</p>
-              <p className="rounded border p-2.5 text-muted-foreground leading-relaxed">
+              <p className="mb-1.5 font-semibold">Advisor Mandate Notes</p>
+              <p className="rounded border p-2.5 leading-relaxed text-muted-foreground">
                 {reportData.client.advisor_notes}
               </p>
             </div>
 
             {reportData.report_findings.length > 0 && (
               <div>
-                <p className="font-semibold mb-1.5">Included FD Litmus Findings</p>
+                <p className="mb-1.5 font-semibold">Included FD Litmus Findings</p>
                 <div className="space-y-1.5">
                   {reportData.report_findings.map((f) => (
-                    <div key={f.id} className="rounded border p-2 flex items-center justify-between gap-2">
+                    <div
+                      key={f.id}
+                      className="flex items-center justify-between gap-2 rounded border p-2"
+                    >
                       <div>
                         <p className="font-medium">{f.product_name}</p>
                         {f.advisor_note && (
                           <p className="text-[11px] text-muted-foreground">{f.advisor_note}</p>
                         )}
                       </div>
-                      <Badge variant={f.passed ? "outline" : "destructive"} className="text-[10px]">
+                      <Badge
+                        variant={f.passed ? "outline" : "destructive"}
+                        className="text-[10px]"
+                      >
                         {formatPct(f.product_xirr_pct)} · {f.passed ? "PASS" : "FAIL"}
                       </Badge>
                     </div>
@@ -371,7 +508,9 @@ export default function DashboardPage() {
 
             {reportData.holdings && (
               <div>
-                <p className="font-semibold mb-1.5">Holdings Audit Summary ({reportData.holdings.length})</p>
+                <p className="mb-1.5 font-semibold">
+                  Holdings Audit Summary ({reportData.holdings.length})
+                </p>
                 <div className="max-h-40 overflow-y-auto rounded border">
                   <Table>
                     <TableHeader>
@@ -386,7 +525,9 @@ export default function DashboardPage() {
                       {reportData.holdings.map((h, i) => (
                         <TableRow key={i}>
                           <TableCell className="font-sans">{h.name}</TableCell>
-                          <TableCell className="text-right">{formatINR(h.current_value, true)}</TableCell>
+                          <TableCell className="text-right">
+                            {formatINR(h.current_value, true)}
+                          </TableCell>
                           <TableCell className="text-right">{formatPct(h.net_xirr_pct)}</TableCell>
                           <TableCell>{h.stars}★</TableCell>
                         </TableRow>

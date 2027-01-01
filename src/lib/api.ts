@@ -91,6 +91,7 @@ export interface DashboardSummary {
     tax_bracket_pct: number;
     fd_benchmark_pct: number;
     equity_hurdle_pct: number;
+    benchmark_pct: number;
     advisor_notes: string;
   };
   kpis: {
@@ -100,6 +101,7 @@ export interface DashboardSummary {
     net_worth: number;
     portfolio_net_xirr_pct: number;
     fd_spread_bps: number;
+    benchmark_spread_bps: number;
     trueyield_star_rating: number;
     active_alerts_count: number;
     annual_debt_savings_potential: number;
@@ -113,7 +115,25 @@ export interface DashboardSummary {
     allocation_pct: number;
     net_xirr_pct: number;
     passed_fd: boolean;
+    passed_benchmark: boolean;
   }[];
+  balance_sheet?: {
+    assets: {
+      category: string;
+      amount: number;
+      share_pct: number;
+      included_types: string[];
+    }[];
+    liabilities: {
+      category: string;
+      amount: number;
+      share_pct: number;
+      included_types: string[];
+    }[];
+    total_assets: number;
+    total_liabilities: number;
+    net_worth: number;
+  };
   alerts: {
     severity: "critical" | "warning" | "positive";
     category: string;
@@ -274,6 +294,8 @@ export interface RealEstateEvaluation {
   gross_rental_yield_pct: number;
   passed_fd_test: boolean;
   fd_benchmark_pct: number;
+  passed_benchmark: boolean;
+  benchmark_pct: number;
   schedule: {
     name: string;
     month: number;
@@ -325,6 +347,9 @@ export interface PortfolioHolding {
   stars: number;
   passed_fd: boolean;
   fd_verdict: string;
+  passed_benchmark: boolean;
+  benchmark_pct: number;
+  benchmark_verdict: string;
   exit_flag: string;
   notes: string;
 }
@@ -332,6 +357,7 @@ export interface PortfolioHolding {
 export interface PortfolioResponse {
   fd_benchmark_pct: number;
   equity_hurdle_pct: number;
+  benchmark_pct: number;
   summary: {
     total_invested: number;
     total_current_value: number;
@@ -340,6 +366,7 @@ export interface PortfolioResponse {
     weighted_star_rating: number;
     total_annual_fee_drag: number;
     failing_fd_count: number;
+    below_benchmark_count: number;
   };
   holdings: PortfolioHolding[];
 }
@@ -469,6 +496,18 @@ export const api = {
     }),
   logout: () => apiRequest<{ message: string }>("/api/v1/auth/logout", { method: "POST" }),
   me: () => apiRequest<UserInfo>("/api/v1/auth/me"),
+  getClientConfig: () => apiRequest<ClientProfile>("/api/v1/auth/profile"),
+  updateClientConfig: (payload: {
+    equity_hurdle_pct?: number;
+    tax_bracket_pct?: number;
+    surplus_cash?: number;
+    risk_profile?: string;
+    advisor_notes?: string;
+  }) =>
+    apiRequest<ClientProfile>("/api/v1/auth/profile", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
   provisionClient: (payload: {
     email: string;
     full_name: string;

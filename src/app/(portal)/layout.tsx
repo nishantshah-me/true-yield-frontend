@@ -3,28 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  Activity,
-  Briefcase,
-  Building2,
-  Calculator,
-  Compass,
-  Landmark,
-  LayoutDashboard,
-  Lock,
-  LogOut,
-  Menu,
-  SlidersHorizontal,
-  TrendingUp,
-  UserPlus,
-  X,
-} from "lucide-react";
+import { Lock, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 
+import { AppSidebar, PORTAL_NAV_ITEMS } from "@/components/app-sidebar";
 import { useAuth } from "@/components/auth-provider";
 import { useBlueprint } from "@/components/blueprint-provider";
 import { ClientSignInModal } from "@/components/client-signin-modal";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -35,24 +20,15 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { api } from "@/lib/api";
-
-const NAV_ITEMS = [
-  { href: "/dashboard", label: "ROI Command", icon: LayoutDashboard, module: "Core" },
-  { href: "/fd-test", label: "Client Pitch Audit", icon: Calculator, module: "Mod 0" },
-  { href: "/value-investing", label: "Value Investing", icon: TrendingUp, module: "Mod 1" },
-  { href: "/real-estate", label: "Mumbai Real Estate", icon: Building2, module: "Mod 2" },
-  { href: "/portfolio", label: "Portfolio & Policy", icon: Briefcase, module: "Mod 3" },
-  { href: "/debt", label: "Debt Recalibration", icon: Landmark, module: "Mod 4" },
-  { href: "/algo-trading", label: "Value Algo Execution", icon: Activity, module: "Mod 5" },
-];
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, logout } = useAuth();
   const { enabled: blueprintOn, toggle: toggleBlueprint } = useBlueprint();
   const pathname = usePathname();
   const router = useRouter();
-  const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [signInOpen, setSignInOpen] = React.useState(false);
   const [provisionOpen, setProvisionOpen] = React.useState(false);
   const [provisionForm, setProvisionForm] = React.useState({
@@ -63,8 +39,10 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     risk_profile: "Balanced Growth",
     tax_bracket_pct: 30,
     fd_benchmark_pct: 7.0,
-    equity_hurdle_pct: 14.0,
+    equity_hurdle_pct: 15.0,
   });
+
+  const activeItem = PORTAL_NAV_ITEMS.find((item) => item.href === pathname);
 
   const handleLogout = async () => {
     await logout();
@@ -86,7 +64,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
         risk_profile: "Balanced Growth",
         tax_bracket_pct: 30,
         fd_benchmark_pct: 7.0,
-        equity_hurdle_pct: 14.0,
+        equity_hurdle_pct: 15.0,
       });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to provision client");
@@ -128,153 +106,41 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   }
 
   return (
-    <div className="min-h-screen bg-background flex">
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r bg-card lg:flex no-print">
-        <div className="flex items-center gap-2.5 border-b px-5 py-4">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Compass className="size-4" />
-            </div>
-            <div>
-              <span className="text-sm font-bold tracking-tight">TrueYield OS</span>
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                Private Advisory Portal
-              </p>
-            </div>
-          </Link>
-        </div>
+    <SidebarProvider>
+      <AppSidebar
+        user={user}
+        onProvisionClick={() => setProvisionOpen(true)}
+        onLogout={handleLogout}
+      />
 
-        <nav className="flex-1 space-y-1 p-3">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                  active
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-foreground/80 hover:bg-accent hover:text-foreground"
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="size-4" />
-                  {item.label}
-                </span>
-                <span
-                  className={`text-[10px] font-mono ${
-                    active ? "text-white/75" : "text-muted-foreground"
-                  }`}
-                >
-                  {item.module}
-                </span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="border-t p-3 space-y-2">
-          <div className="rounded-lg bg-secondary/70 p-2.5 text-xs">
-            <p className="font-semibold text-foreground truncate">{user.full_name}</p>
-            <div className="mt-1 flex items-center justify-between gap-2">
-              <Badge variant="outline" className="text-[10px] uppercase">
-                {user.role}
-              </Badge>
-              {user.client_profile && (
-                <span className="font-mono text-[10px] text-muted-foreground">
-                  {user.client_profile.client_code}
-                </span>
-              )}
-            </div>
+      <SidebarInset>
+        <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center justify-between gap-2 border-b bg-background/95 px-4 backdrop-blur-sm no-print">
+          <div className="flex items-center gap-2 min-w-0">
+            <SidebarTrigger className="-ml-1" />
+            <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
+            <span className="truncate text-sm font-semibold">
+              {activeItem?.label ?? "TrueYield OS"}
+            </span>
+            {activeItem && (
+              <span className="hidden font-mono text-[10px] text-muted-foreground sm:inline">
+                {activeItem.module}
+              </span>
+            )}
           </div>
-
-          {user.role === "advisor" && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="w-full justify-start"
-              onClick={() => setProvisionOpen(true)}
-            >
-              <UserPlus className="size-3.5" />
-              Provision Client Offline
-            </Button>
-          )}
-          <div className="flex gap-1.5">
-            <Button
-              type="button"
-              variant={blueprintOn ? "default" : "outline"}
-              size="sm"
-              className="flex-1 text-xs"
-              onClick={toggleBlueprint}
-            >
-              <SlidersHorizontal className="size-3.5" />
-              Blueprint
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={handleLogout} title="Sign out">
-              <LogOut className="size-3.5" />
-            </Button>
-          </div>
-        </div>
-      </aside>
-
-      {/* Mobile Drawer */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/40 lg:hidden no-print"
-          onClick={() => setSidebarOpen(false)}
-        >
-          <aside
-            className="h-full w-64 bg-card p-4 shadow-xl flex flex-col"
-            onClick={(e) => e.stopPropagation()}
+          <Button
+            type="button"
+            variant={blueprintOn ? "default" : "outline"}
+            size="sm"
+            className="h-7 px-2.5 text-xs md:hidden"
+            onClick={toggleBlueprint}
+            aria-label="Toggle Blueprint Mode"
           >
-            <div className="mb-4 flex items-center justify-between">
-              <span className="text-sm font-bold">TrueYield OS</span>
-              <button type="button" onClick={() => setSidebarOpen(false)}>
-                <X className="size-4" />
-              </button>
-            </div>
-            <nav className="flex-1 space-y-1">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = pathname === item.href;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setSidebarOpen(false)}
-                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium ${
-                      active ? "bg-primary text-primary-foreground" : "hover:bg-accent"
-                    }`}
-                  >
-                    <Icon className="size-4" />
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
-            <Button type="button" variant="outline" size="sm" onClick={handleLogout}>
-              <LogOut className="size-3.5" /> Sign Out
-            </Button>
-          </aside>
-        </div>
-      )}
-
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b bg-background/95 px-4 py-2.5 backdrop-blur-sm lg:hidden no-print">
-          <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
-            <Menu className="size-5" />
-          </button>
-          <span className="text-sm font-bold">TrueYield OS</span>
-          <Button type="button" variant={blueprintOn ? "default" : "outline"} size="sm" onClick={toggleBlueprint}>
             <SlidersHorizontal className="size-3.5" />
           </Button>
         </header>
+
         <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">{children}</main>
-      </div>
+      </SidebarInset>
 
       {/* Advisor Offline Client Provisioning Modal */}
       <Dialog open={provisionOpen} onOpenChange={setProvisionOpen}>
@@ -323,7 +189,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
               />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label>Tax Slab (%)</Label>
               <Input
@@ -335,21 +201,12 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
               />
             </div>
             <div className="space-y-1">
-              <Label>FD Floor (%)</Label>
+              <Label>Benchmark (%)</Label>
               <Input
                 type="number"
-                step="0.1"
-                value={provisionForm.fd_benchmark_pct}
-                onChange={(e) =>
-                  setProvisionForm({ ...provisionForm, fd_benchmark_pct: Number(e.target.value) })
-                }
-              />
-            </div>
-            <div className="space-y-1">
-              <Label>Equity Hurdle (%)</Label>
-              <Input
-                type="number"
-                step="0.1"
+                step="0.5"
+                min={1}
+                max={50}
                 value={provisionForm.equity_hurdle_pct}
                 onChange={(e) =>
                   setProvisionForm({ ...provisionForm, equity_hurdle_pct: Number(e.target.value) })
@@ -365,6 +222,6 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           </DialogFooter>
         </form>
       </Dialog>
-    </div>
+    </SidebarProvider>
   );
 }

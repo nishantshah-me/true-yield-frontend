@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Outfit, Raleway } from "next/font/google";
 
 import { AuthProvider } from "@/components/auth-provider";
 import { BlueprintProvider } from "@/components/blueprint-provider";
@@ -7,9 +7,15 @@ import { Toaster } from "@/components/ui/sonner";
 
 import "./globals.css";
 
-const inter = Inter({
+const outfit = Outfit({
   subsets: ["latin"],
-  variable: "--font-inter",
+  variable: "--font-outfit",
+  display: "swap",
+});
+
+const raleway = Raleway({
+  subsets: ["latin"],
+  variable: "--font-raleway",
   display: "swap",
 });
 
@@ -25,7 +31,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={`${outfit.variable} ${raleway.variable}`}>
       <body className="min-h-screen bg-background text-foreground font-sans">
         <BlueprintProvider>
           <AuthProvider>{children}</AuthProvider>
