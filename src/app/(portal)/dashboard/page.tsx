@@ -2,11 +2,34 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { FileText, Plus, Printer } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  ArrowUpRight,
+  CheckCircle2,
+  CreditCard,
+  FileText,
+  Landmark,
+  Plus,
+  Printer,
+  ShieldAlert,
+  Sparkles,
+  Star,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
 import { toast } from "sonner";
 
+import { AssetAllocationChart } from "@/components/asset-allocation-chart";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   Dialog,
   DialogDescription,
@@ -16,6 +39,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -34,33 +58,13 @@ interface BalanceSheetRow {
   included_types: string[];
 }
 
-const ASSET_COLORS = ["#92b578", "#4f786d", "#7ea065"];
-const LIABILITY_COLORS = ["#92b578", "#4f786d"];
+const ASSET_BAR_COLORS = ["#2f5d50", "#5f8f4e", "#b8892a"];
+const LIABILITY_BAR_COLORS = ["#9c4f44", "#c98474"];
 
 function formatRupeeSpaced(value: number): string {
   const abs = Math.round(Math.abs(value));
   const formatted = abs.toLocaleString("en-IN");
   return value < 0 ? `-₹ ${formatted}` : `₹ ${formatted}`;
-}
-
-function computeNiceAxis(maxValue: number, segments = 4): { max: number; ticks: number[] } {
-  if (!Number.isFinite(maxValue) || maxValue <= 0) {
-    const fallbackStep = 25000;
-    return {
-      max: fallbackStep * segments,
-      ticks: Array.from({ length: segments + 1 }, (_, i) => i * fallbackStep),
-    };
-  }
-  const rawStep = maxValue / segments;
-  const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
-  const normalized = rawStep / magnitude;
-  const candidates = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10];
-  const niceNorm = candidates.find((c) => c >= normalized) ?? 10;
-  const step = niceNorm * magnitude;
-  return {
-    max: step * segments,
-    ticks: Array.from({ length: segments + 1 }, (_, i) => Math.round(i * step)),
-  };
 }
 
 function deriveFallbackBalanceSheet(data: DashboardSummary) {
@@ -69,6 +73,10 @@ function deriveFallbackBalanceSheet(data: DashboardSummary) {
     "Equity",
     "Mutual Fund",
     "SGB",
+    "Gold SGB",
+    "Gold ETF",
+    "Gold Mutual Fund",
+    "Digital Gold",
     "ETF",
     "Bond",
     "Debt Fund",
@@ -120,143 +128,19 @@ function deriveFallbackBalanceSheet(data: DashboardSummary) {
   };
 }
 
-interface StackedBarChartProps {
-  rows: BalanceSheetRow[];
-  total: number;
-  colors: string[];
-  href: string;
-}
-
-function StackedBarChart({ rows, total, colors, href }: StackedBarChartProps) {
-  const [hoveredIdx, setHoveredIdx] = React.useState<number | null>(null);
-  const { max, ticks } = React.useMemo(() => computeNiceAxis(total, 4), [total]);
-  const hoveredRow = hoveredIdx !== null ? rows[hoveredIdx] : null;
-
-  return (
-    <div className="w-full pt-2">
-      {/* Legend */}
-      <div className="mb-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13px] text-foreground">
-        {rows.map((row, idx) => (
-          <div
-            key={row.category}
-            className="flex items-center gap-2 cursor-default"
-            onMouseEnter={() => setHoveredIdx(idx)}
-            onMouseLeave={() => setHoveredIdx(null)}
-          >
-            <span
-              className="inline-block size-3.5 shrink-0"
-              style={{ backgroundColor: colors[idx % colors.length] }}
-            />
-            <span className="leading-none">{row.category}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Plot area */}
-      <div className="relative px-6 sm:px-8">
-        <div className="relative h-28 w-full">
-          {/* Vertical gridlines (major ticks) */}
-          {ticks.map((tick, i) => {
-            const pct = (i / (ticks.length - 1)) * 100;
-            return (
-              <div
-                key={tick}
-                className="pointer-events-none absolute top-0 bottom-0"
-                style={{ left: `${pct}%` }}
-              >
-                <div
-                  className={
-                    i === 0
-                      ? "h-full w-[2px] -translate-x-px bg-[#222823] dark:bg-foreground"
-                      : "h-full w-px bg-[#b8bdb5] dark:bg-border"
-                  }
-                />
-              </div>
-            );
-          })}
-
-          {/* Minor midpoint ticks (above and below the bar) */}
-          {ticks.slice(0, -1).map((tick, i) => {
-            const midPct = ((i + 0.5) / (ticks.length - 1)) * 100;
-            return (
-              <React.Fragment key={`mid-${tick}`}>
-                <div
-                  className="pointer-events-none absolute top-0 h-4 w-px bg-[#222823]/75 dark:bg-foreground/60"
-                  style={{ left: `${midPct}%` }}
-                />
-                <div
-                  className="pointer-events-none absolute bottom-0 h-4 w-px bg-[#222823]/75 dark:bg-foreground/60"
-                  style={{ left: `${midPct}%` }}
-                />
-              </React.Fragment>
-            );
-          })}
-
-          {/* Horizontal stacked bar */}
-          <Link
-            href={href}
-            className="absolute inset-y-4 left-0 right-0 flex items-stretch overflow-visible"
-            aria-label={`View breakdown in ${href}`}
-          >
-            {rows.map((row, idx) => {
-              const widthPct = max > 0 ? Math.max(0, (row.amount / max) * 100) : 0;
-              if (widthPct <= 0) return null;
-              const isDimmed = hoveredIdx !== null && hoveredIdx !== idx;
-              return (
-                <div
-                  key={row.category}
-                  className="relative h-full transition-opacity duration-150"
-                  style={{
-                    width: `${widthPct}%`,
-                    backgroundColor: colors[idx % colors.length],
-                    opacity: isDimmed ? 0.45 : 1,
-                  }}
-                  onMouseEnter={() => setHoveredIdx(idx)}
-                  onMouseLeave={() => setHoveredIdx(null)}
-                />
-              );
-            })}
-          </Link>
-
-          {/* Subtle hover readout */}
-          {hoveredRow && (
-            <div className="pointer-events-none absolute -top-10 left-1/2 z-10 w-max max-w-[min(90vw,360px)] -translate-x-1/2 rounded border border-[#c9cfc4] bg-card px-2.5 py-1 text-center text-xs shadow-sm dark:border-border">
-              <span className="font-medium">{hoveredRow.category}:</span>{" "}
-              <span className="font-mono tabular-nums font-semibold">
-                {formatRupeeSpaced(hoveredRow.amount)}
-              </span>{" "}
-              <span className="text-muted-foreground">({hoveredRow.share_pct}%)</span>
-              {hoveredRow.included_types.length > 0 && (
-                <span className="text-muted-foreground">
-                  {" "}
-                  · {hoveredRow.included_types.join(", ")}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* X-axis tick labels */}
-        <div className="relative mt-2.5 h-5 w-full">
-          {ticks.map((tick, i) => {
-            const pct = (i / (ticks.length - 1)) * 100;
-            return (
-              <span
-                key={`label-${tick}`}
-                className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-center text-[10px] sm:text-[11px] xl:text-xs font-normal text-foreground tabular-nums"
-                style={{ left: `${pct}%` }}
-              >
-                {formatRupeeSpaced(tick)}
-              </span>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-const ASSET_CLASSES = ["Equity", "Mutual Fund", "SGB", "Insurance Policy", "Real Estate"] as const;
+const ASSET_CLASSES = [
+  "Equity",
+  "Mutual Fund",
+  "Bond",
+  "Cash",
+  "Fixed Deposit",
+  "SGB",
+  "Real Estate",
+  "PPF",
+  "NPS",
+  "Insurance Policy",
+  "Other",
+] as const;
 const LOAN_TYPES = ["Home Loan", "Commercial Mortgage", "Auto Loan", "Personal Loan"] as const;
 
 const DEFAULT_ASSET_FORM = {
@@ -286,7 +170,14 @@ const DEFAULT_LIABILITY_FORM = {
 
 function getAssetBucketLabel(assetClass: string): string {
   if (assetClass === "Real Estate") return "Large and fixed assets";
-  if (assetClass === "Equity" || assetClass === "Mutual Fund" || assetClass === "SGB") {
+  if (
+    assetClass === "Equity" ||
+    assetClass === "Mutual Fund" ||
+    assetClass === "Bond" ||
+    assetClass === "SGB" ||
+    assetClass === "Cash" ||
+    assetClass === "Fixed Deposit"
+  ) {
     return "Liquid assets";
   }
   return "Policies & other assets";
@@ -299,93 +190,175 @@ function getLiabilityBucketLabel(loanType: string, remainingMonths: number): str
   return "Short-term liabilities";
 }
 
-interface BalanceSheetTableProps {
+interface BalanceSheetCardProps {
   title: string;
-  headerLeft: string;
-  headerRight: string;
+  subtitle: string;
   totalLabel: string;
   totalValue: number;
   rows: BalanceSheetRow[];
+  colors: string[];
   href: string;
   addLabel: string;
   onAdd: () => void;
+  icon: React.ReactNode;
 }
 
-function BalanceSheetTable({
+function BalanceSheetCard({
   title,
-  headerLeft,
-  headerRight,
+  subtitle,
   totalLabel,
   totalValue,
   rows,
+  colors,
   href,
   addLabel,
   onAdd,
-}: BalanceSheetTableProps) {
+  icon,
+}: BalanceSheetCardProps) {
+  const [hoveredIdx, setHoveredIdx] = React.useState<number | null>(null);
+
   return (
-    <div className="w-full">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div className="hidden sm:block sm:w-32" />
-        <h2 className="text-center text-lg font-medium tracking-tight text-foreground">
-          {title}
-        </h2>
-        <div className="flex justify-end sm:w-32">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 px-2.5 text-xs no-print"
-            onClick={onAdd}
-          >
-            <Plus className="size-3.5" />
-            {addLabel}
-          </Button>
+    <Card className="flex h-full flex-col gap-0 overflow-hidden py-0 shadow-xs">
+      <CardHeader className="flex flex-row items-start justify-between gap-3 border-b bg-muted/20 px-6 py-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            {icon}
+            <CardTitle className="text-base font-semibold tracking-tight">{title}</CardTitle>
+          </div>
+          <CardDescription className="text-xs">{subtitle}</CardDescription>
         </div>
-      </div>
-      <div className="overflow-hidden border border-[#c8cec4] dark:border-border">
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="bg-[#92b578] text-[#111815] dark:bg-[#4e6f3d] dark:text-[#f2f6ef]">
-              <th className="px-3.5 py-2.5 text-left font-semibold">{headerLeft}</th>
-              <th className="px-3.5 py-2.5 text-right font-semibold">{headerRight}</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-7 shrink-0 px-2.5 text-xs no-print"
+          onClick={onAdd}
+        >
+          <Plus className="size-3.5" />
+          {addLabel}
+        </Button>
+      </CardHeader>
+
+      <CardContent className="flex flex-1 flex-col gap-5 p-6">
+        {/* Segmented proportional bar */}
+        <div className="space-y-2">
+          <div className="flex h-3 w-full overflow-hidden rounded-full bg-muted">
             {rows.map((row, idx) => {
-              const subtitle = row.included_types.length > 0 ? row.included_types.join(", ") : "";
+              const pct = totalValue > 0 ? Math.max(0, (row.amount / totalValue) * 100) : 0;
+              if (pct <= 0) return null;
+              const dimmed = hoveredIdx !== null && hoveredIdx !== idx;
               return (
-                <tr
+                <Link
                   key={row.category}
-                  className={
-                    idx % 2 === 0
-                      ? "bg-[#e7e8e4] dark:bg-muted/60"
-                      : "bg-white dark:bg-card"
-                  }
-                >
-                  <td
-                    className="border-t border-r border-[#cfd4cb] px-3.5 py-2.5 font-medium text-foreground dark:border-border"
-                    title={subtitle || undefined}
-                  >
-                    <Link href={href} className="block hover:underline underline-offset-2">
-                      {row.category}
-                    </Link>
-                  </td>
-                  <td className="border-t border-[#cfd4cb] px-3.5 py-2.5 text-right tabular-nums text-foreground dark:border-border">
-                    {formatRupeeSpaced(row.amount)}
-                  </td>
-                </tr>
+                  href={href}
+                  onMouseEnter={() => setHoveredIdx(idx)}
+                  onMouseLeave={() => setHoveredIdx(null)}
+                  title={`${row.category}: ${formatINR(row.amount)} (${row.share_pct}%)`}
+                  className="h-full transition-all duration-150 first:rounded-l-full last:rounded-r-full"
+                  style={{
+                    width: `${pct}%`,
+                    backgroundColor: colors[idx % colors.length],
+                    opacity: dimmed ? 0.35 : 1,
+                  }}
+                />
               );
             })}
-            <tr className="bg-white font-semibold text-foreground dark:bg-card">
-              <td className="border-t border-r border-[#cfd4cb] px-3.5 py-2.5 text-right dark:border-border">
-                {totalLabel}
-              </td>
-              <td className="border-t border-[#cfd4cb] px-3.5 py-2.5 text-right tabular-nums dark:border-border">
-                {formatRupeeSpaced(totalValue)}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-muted-foreground">
+            {rows.map((row, idx) => (
+              <span
+                key={row.category}
+                className="flex items-center gap-1.5 cursor-default"
+                onMouseEnter={() => setHoveredIdx(idx)}
+                onMouseLeave={() => setHoveredIdx(null)}
+              >
+                <span
+                  className="inline-block size-2 rounded-full"
+                  style={{ backgroundColor: colors[idx % colors.length] }}
+                />
+                <span className="truncate">{row.category}</span>
+                <span className="font-mono font-medium tabular-nums text-foreground">
+                  {row.share_pct.toFixed(1)}%
+                </span>
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Clean breakdown rows */}
+        <div className="divide-y rounded-lg border">
+          {rows.map((row, idx) => {
+            const isHovered = hoveredIdx === idx;
+            return (
+              <Link
+                key={row.category}
+                href={href}
+                onMouseEnter={() => setHoveredIdx(idx)}
+                onMouseLeave={() => setHoveredIdx(null)}
+                className={`flex items-center justify-between gap-4 px-4 py-3 text-sm transition-colors ${
+                  isHovered ? "bg-muted/60" : "hover:bg-muted/40"
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className="size-2.5 shrink-0 rounded-[2px]"
+                    style={{ backgroundColor: colors[idx % colors.length] }}
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-foreground">{row.category}</p>
+                    {row.included_types.length > 0 && (
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {row.included_types.join(", ")}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="font-mono font-semibold tabular-nums text-foreground">
+                    {formatRupeeSpaced(row.amount)}
+                  </p>
+                  <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                    {row.share_pct.toFixed(1)}% share
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
+          <div className="flex items-center justify-between bg-muted/35 px-4 py-3 text-sm font-semibold text-foreground">
+            <span>{totalLabel}</span>
+            <span className="font-mono tabular-nums">{formatRupeeSpaced(totalValue)}</span>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="mx-auto w-full max-w-[1320px] space-y-6 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-2">
+          <Skeleton className="h-3.5 w-36" />
+          <Skeleton className="h-7 w-64" />
+        </div>
+        <div className="flex gap-2">
+          <Skeleton className="h-9 w-28" />
+          <Skeleton className="h-9 w-36" />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-28 rounded-xl" />
+        ))}
+      </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <Skeleton className="h-[420px] rounded-xl lg:col-span-7" />
+        <Skeleton className="h-[420px] rounded-xl lg:col-span-5" />
+      </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Skeleton className="h-[300px] rounded-xl" />
+        <Skeleton className="h-[300px] rounded-xl" />
       </div>
     </div>
   );
@@ -486,12 +459,9 @@ export default function DashboardPage() {
   };
 
   if (loading) {
-    return (
-      <div className="py-16 text-center text-sm text-muted-foreground">
-        Loading balance sheet...
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
+
   if (!data) {
     return (
       <div className="py-16 text-center text-sm text-destructive">
@@ -501,96 +471,438 @@ export default function DashboardPage() {
   }
 
   const sheet = data.balance_sheet ?? deriveFallbackBalanceSheet(data);
+  const totalGain = data.kpis.total_assets - data.kpis.total_invested;
+  const gainPct =
+    data.kpis.total_invested > 0 ? (totalGain / data.kpis.total_invested) * 100 : 0;
+  const debtToAssetsPct =
+    sheet.total_assets > 0 ? (sheet.total_liabilities / sheet.total_assets) * 100 : 0;
+  const criticalCount = data.alerts.filter((a) => a.severity === "critical").length;
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] space-y-6 py-2">
-      {/* Minimal header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 no-print">
-        <div className="text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">{data.client.full_name}</span>
-          {" · "}
-          <span className="font-mono">{data.client.client_code}</span>
+    <div className="mx-auto w-full max-w-[1320px] space-y-6 pb-8">
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+            Private Advisory Overview
+          </p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              {data.client.full_name}
+            </h1>
+            <Badge variant="outline" className="font-mono text-[10px] font-medium">
+              {data.client.client_code}
+            </Badge>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span>{data.client.city}</span>
+            <span>·</span>
+            <span>{data.client.risk_profile}</span>
+            <span>·</span>
+            <span>{data.client.tax_bracket_pct}% Tax Slab</span>
+            <span>·</span>
+            <span>Benchmark {formatPct(data.client.benchmark_pct, 1)}</span>
+          </div>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={openReport}>
-          <FileText className="size-3.5" />
-          Export PDF Report
-        </Button>
+
+        <div className="flex flex-wrap items-center gap-2 no-print">
+          <Button type="button" variant="outline" size="sm" onClick={() => setAssetOpen(true)}>
+            <Plus className="size-3.5" />
+            Add Asset
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setLiabilityOpen(true)}
+          >
+            <Plus className="size-3.5" />
+            Add Liability
+          </Button>
+          <Button type="button" size="sm" onClick={openReport}>
+            <FileText className="size-3.5" />
+            Export Report
+          </Button>
+        </div>
       </div>
 
-      {/* Main two-column balance sheet */}
+      {/* KPI Summary Strip */}
       <section
-        aria-label="Personal Balance Sheet"
-        className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-0"
+        aria-label="Key Portfolio Metrics"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
-        {/* Left: Total Assets */}
-        <div className="flex flex-col justify-between gap-10 lg:border-r lg:border-[#c8c8be] lg:pr-10 dark:lg:border-border">
-          <BalanceSheetTable
-            title="Total Assets"
-            headerLeft="Asset Category"
-            headerRight="Asset Value"
-            totalLabel="Total assets"
+        {/* Net Worth */}
+        <Card className="relative gap-3 overflow-hidden border-primary/20 bg-gradient-to-br from-card to-muted/40 py-5 shadow-xs">
+          <div className="absolute inset-x-0 top-0 h-1 bg-[#2f5d50]" />
+          <CardContent className="space-y-1.5 px-5">
+            <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+              <span>Net Worth</span>
+              <Wallet className="size-4 text-[#2f5d50]" />
+            </div>
+            <p
+              className={`font-mono text-2xl font-bold tracking-tight tabular-nums ${
+                sheet.net_worth < 0 ? "text-destructive" : "text-foreground"
+              }`}
+            >
+              {formatINR(sheet.net_worth, true)}
+            </p>
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span className="font-mono tabular-nums">{formatINR(sheet.net_worth)}</span>
+              <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] tabular-nums">
+                {debtToAssetsPct.toFixed(1)}% Debt
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Total Assets */}
+        <Card className="gap-3 py-5 shadow-xs">
+          <CardContent className="space-y-1.5 px-5">
+            <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+              <span>Total Assets</span>
+              <Landmark className="size-4 text-[#5f8f4e]" />
+            </div>
+            <p className="font-mono text-2xl font-bold tracking-tight tabular-nums text-foreground">
+              {formatINR(sheet.total_assets, true)}
+            </p>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-muted-foreground">
+                Cost {formatINR(data.kpis.total_invested, true)}
+              </span>
+              <span
+                className={`font-mono font-medium tabular-nums ${
+                  totalGain >= 0
+                    ? "text-emerald-700 dark:text-emerald-400"
+                    : "text-destructive"
+                }`}
+              >
+                {totalGain >= 0 ? "+" : ""}
+                {formatINR(totalGain, true)} ({formatPct(gainPct, 1, true)})
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Total Liabilities */}
+        <Card className="gap-3 py-5 shadow-xs">
+          <CardContent className="space-y-1.5 px-5">
+            <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+              <span>Total Liabilities</span>
+              <CreditCard className="size-4 text-[#9c4f44]" />
+            </div>
+            <p className="font-mono text-2xl font-bold tracking-tight tabular-nums text-foreground">
+              {formatINR(sheet.total_liabilities, true)}
+            </p>
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>
+                {data.kpis.annual_debt_savings_potential > 0
+                  ? `Save ${formatINR(data.kpis.annual_debt_savings_potential, true)}/yr`
+                  : "Debt waterfall clear"}
+              </span>
+              <Link
+                href="/calculator?tab=debt"
+                className="inline-flex items-center gap-0.5 font-medium text-foreground hover:underline"
+              >
+                Optimize
+                <ArrowUpRight className="size-3" />
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Portfolio Net XIRR */}
+        <Card className="gap-3 py-5 shadow-xs">
+          <CardContent className="space-y-1.5 px-5">
+            <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+              <span>Portfolio Net XIRR</span>
+              <TrendingUp className="size-4 text-[#b8892a]" />
+            </div>
+            <div className="flex items-baseline gap-2">
+              <p className="font-mono text-2xl font-bold tracking-tight tabular-nums text-foreground">
+                {formatPct(data.kpis.portfolio_net_xirr_pct)}
+              </p>
+              <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                <Star className="size-2.5 fill-current" />
+                {data.kpis.trueyield_star_rating.toFixed(1)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-muted-foreground">
+                vs {formatPct(data.client.fd_benchmark_pct, 1)} FD floor
+              </span>
+              <span
+                className={`font-mono font-medium tabular-nums ${
+                  data.kpis.fd_spread_bps >= 0
+                    ? "text-emerald-700 dark:text-emerald-400"
+                    : "text-destructive"
+                }`}
+              >
+                {data.kpis.fd_spread_bps >= 0 ? "+" : ""}
+                {Math.round(data.kpis.fd_spread_bps)} bps
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* Primary Visual Row: Allocation Pie Chart + Action Alerts */}
+      <section
+        aria-label="Asset Allocation and Alerts"
+        className="grid grid-cols-1 gap-6 lg:grid-cols-12"
+      >
+        <div className="lg:col-span-7">
+          <AssetAllocationChart data={data} />
+        </div>
+
+        <div className="lg:col-span-5">
+          <Card className="flex h-full flex-col gap-0 overflow-hidden py-0 shadow-xs">
+            <CardHeader className="flex flex-row items-start justify-between gap-3 border-b bg-muted/20 px-6 py-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="size-4 text-muted-foreground" />
+                  <CardTitle className="text-base font-semibold tracking-tight">
+                    Actionable Alerts
+                  </CardTitle>
+                </div>
+                <CardDescription className="text-xs">
+                  Threshold flags across XIRR, fees, debt &amp; buy signals
+                </CardDescription>
+              </div>
+              <Badge
+                variant={criticalCount > 0 ? "destructive" : "outline"}
+                className="font-mono text-[10px] tabular-nums"
+              >
+                {data.alerts.length} {data.alerts.length === 1 ? "alert" : "alerts"}
+              </Badge>
+            </CardHeader>
+
+            <CardContent className="flex-1 overflow-y-auto p-4 sm:p-5 max-h-[380px]">
+              {data.alerts.length === 0 ? (
+                <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-2 text-center">
+                  <CheckCircle2 className="size-8 text-emerald-600" />
+                  <p className="text-sm font-medium text-foreground">All clear</p>
+                  <p className="max-w-xs text-xs text-muted-foreground">
+                    Every holding meets your benchmark floor with no urgent debt or fee flags.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {data.alerts.map((alert, idx) => {
+                    const isCritical = alert.severity === "critical";
+                    const isWarning = alert.severity === "warning";
+                    return (
+                      <Link
+                        key={`${alert.category}-${idx}`}
+                        href={alert.href}
+                        className="group block rounded-lg border bg-card p-3 transition-colors hover:border-border hover:bg-muted/40"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <div
+                            className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md ${
+                              isCritical
+                                ? "bg-destructive/12 text-destructive"
+                                : isWarning
+                                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                  : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                            }`}
+                          >
+                            {isCritical || isWarning ? (
+                              <AlertTriangle className="size-3.5" />
+                            ) : (
+                              <Sparkles className="size-3.5" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                {alert.category}
+                              </span>
+                              <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                            </div>
+                            <p className="text-xs font-semibold leading-snug text-foreground">
+                              {alert.title}
+                            </p>
+                            <p className="text-[11px] leading-relaxed text-muted-foreground">
+                              {alert.detail}
+                            </p>
+                          </div>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      {/* Personal Balance Sheet */}
+      <section aria-label="Personal Balance Sheet" className="space-y-4">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <BalanceSheetCard
+            title="Assets"
+            subtitle="Grouped by liquidity & balance sheet classification"
+            totalLabel="Total Assets"
             totalValue={sheet.total_assets}
             rows={sheet.assets}
+            colors={ASSET_BAR_COLORS}
             href="/portfolio"
-            addLabel="Add Asset"
+            addLabel="Add"
             onAdd={() => setAssetOpen(true)}
+            icon={<Landmark className="size-4 text-[#2f5d50]" />}
           />
-          <StackedBarChart
-            rows={sheet.assets}
-            total={sheet.total_assets}
-            colors={ASSET_COLORS}
-            href="/portfolio"
-          />
-        </div>
 
-        {/* Right: Total Liabilities */}
-        <div className="flex flex-col justify-between gap-10 lg:pl-10">
-          <BalanceSheetTable
-            title="Total Liabilities"
-            headerLeft="Debt Category"
-            headerRight="Liabilities"
-            totalLabel="Total liabilities"
+          <BalanceSheetCard
+            title="Liabilities"
+            subtitle="Long-term vs short-term debt obligations"
+            totalLabel="Total Liabilities"
             totalValue={sheet.total_liabilities}
             rows={sheet.liabilities}
-            href="/debt"
-            addLabel="Add Liability"
+            colors={LIABILITY_BAR_COLORS}
+            href="/calculator?tab=debt"
+            addLabel="Add"
             onAdd={() => setLiabilityOpen(true)}
-          />
-          <StackedBarChart
-            rows={sheet.liabilities}
-            total={sheet.total_liabilities}
-            colors={LIABILITY_COLORS}
-            href="/debt"
+            icon={<CreditCard className="size-4 text-[#9c4f44]" />}
           />
         </div>
+
+        {/* Net Worth Equation Strip */}
+        <Card className="border-primary/15 bg-muted/30 py-4 shadow-xs">
+          <CardContent className="flex flex-wrap items-center justify-between gap-4 px-6">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+              <span className="font-medium text-muted-foreground">Assets</span>
+              <span className="font-mono font-semibold tabular-nums text-foreground">
+                {formatRupeeSpaced(sheet.total_assets)}
+              </span>
+              <span className="text-muted-foreground">−</span>
+              <span className="font-medium text-muted-foreground">Liabilities</span>
+              <span className="font-mono font-semibold tabular-nums text-foreground">
+                {formatRupeeSpaced(sheet.total_liabilities)}
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-sm font-medium text-muted-foreground">Total Net Worth</span>
+              <span
+                className={`font-mono text-xl font-bold tabular-nums sm:text-2xl ${
+                  sheet.net_worth < 0 ? "text-destructive" : "text-foreground"
+                }`}
+              >
+                {formatRupeeSpaced(sheet.net_worth)}
+              </span>
+            </div>
+          </CardContent>
+        </Card>
       </section>
 
-      {/* Bottom Total Net Worth Strip */}
-      <section
-        aria-label="Total Net Worth"
-        className="mt-10 border-t border-[#2d332e] border-b-[3px] border-b-[#2d332e] px-4 py-4 sm:px-6 dark:border-foreground/75 dark:border-b-foreground/90"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-4 sm:grid sm:grid-cols-3">
-          <div className="hidden sm:block" />
-          <p className="text-xl font-medium tracking-tight text-foreground sm:text-center sm:text-2xl">
-            Total Net Worth:
-          </p>
-          <p
-            className={`text-right text-xl font-medium tabular-nums sm:text-2xl ${
-              sheet.net_worth < 0 ? "text-destructive" : "text-foreground"
-            }`}
-          >
-            {formatRupeeSpaced(sheet.net_worth)}
-          </p>
-        </div>
-      </section>
+      {/* Conviction Equity Highlights */}
+      {data.conviction_highlights.length > 0 && (
+        <section aria-label="Equity Valuation Highlights" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold tracking-tight text-foreground">
+                High-Conviction Equity Radar
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                DCF intrinsic value vs current market price across tracked theses
+              </p>
+            </div>
+            <Button asChild variant="ghost" size="sm" className="text-xs no-print">
+              <Link href="/stocks">
+                View all stocks
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {data.conviction_highlights.map((stock) => {
+              const mosPositive = stock.margin_of_safety_pct >= 0;
+              return (
+                <Link
+                  key={stock.id}
+                  href={`/value-investing?id=${stock.id}`}
+                  className="group block"
+                >
+                  <Card className="h-full gap-3 py-4 shadow-xs transition-all group-hover:border-primary/30 group-hover:shadow-sm">
+                    <CardContent className="space-y-3 px-5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-mono text-sm font-bold tracking-tight text-foreground">
+                            {stock.ticker}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {stock.company_name}
+                          </p>
+                        </div>
+                        <Badge
+                          variant={mosPositive ? "outline" : "secondary"}
+                          className={`shrink-0 font-mono text-[10px] ${
+                            stock.margin_of_safety_pct >= 20
+                              ? "border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                              : ""
+                          }`}
+                        >
+                          {stock.signal}
+                        </Badge>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/35 p-2.5 text-[11px]">
+                        <div>
+                          <p className="text-muted-foreground">CMP</p>
+                          <p className="font-mono font-semibold tabular-nums text-foreground">
+                            ₹{stock.current_price.toLocaleString("en-IN")}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">IV₀</p>
+                          <p className="font-mono font-semibold tabular-nums text-foreground">
+                            ₹{Math.round(stock.intrinsic_value_today).toLocaleString("en-IN")}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-muted-foreground">MoS</p>
+                          <p
+                            className={`font-mono font-semibold tabular-nums ${
+                              mosPositive
+                                ? "text-emerald-700 dark:text-emerald-400"
+                                : "text-destructive"
+                            }`}
+                          >
+                            {formatPct(stock.margin_of_safety_pct, 1, true)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                        <span>
+                          3Y Target:{" "}
+                          <span className="font-mono font-medium text-foreground">
+                            ₹{Math.round(stock.target_price_3y).toLocaleString("en-IN")}
+                          </span>
+                        </span>
+                        <span>
+                          Credibility:{" "}
+                          <span className="font-mono font-medium text-foreground">
+                            {stock.credibility_score.toFixed(1)}/10
+                          </span>
+                        </span>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Add Asset Manually Modal */}
       <Dialog open={assetOpen} onOpenChange={setAssetOpen}>
         <DialogHeader>
           <DialogTitle>Add Asset</DialogTitle>
           <DialogDescription>
-            Manually add an asset to update your balance sheet and net worth.
+            Manually add an asset to update your balance sheet, allocation chart, and net worth.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleAddAsset} className="space-y-3">
@@ -599,7 +911,7 @@ export default function DashboardPage() {
             <Input
               id="dash-asset-name"
               required
-              placeholder="e.g., HDFC Bank Shares, Nifty 50 Index, Mumbai Flat"
+              placeholder="e.g., HDFC Bank Shares, Savings Account Cash, Mumbai Flat"
               value={assetForm.name}
               onChange={(e) => setAssetForm({ ...assetForm, name: e.target.value })}
             />
@@ -942,6 +1254,40 @@ export default function DashboardPage() {
                       </Badge>
                     </div>
                   ))}
+                </div>
+              </div>
+            )}
+
+            {reportData.gold_holdings && reportData.gold_holdings.length > 0 && (
+              <div>
+                <p className="mb-1.5 font-semibold">
+                  Gold Holdings ({reportData.gold_holdings.length})
+                </p>
+                <div className="max-h-36 overflow-y-auto rounded border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Asset</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead className="text-right">Weight (g)</TableHead>
+                        <TableHead className="text-right">Value</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody className="font-mono text-[11px] tabular-nums">
+                      {reportData.gold_holdings.map((g, i) => (
+                        <TableRow key={i}>
+                          <TableCell className="font-sans">{g.name}</TableCell>
+                          <TableCell className="font-sans">{g.gold_type}</TableCell>
+                          <TableCell className="text-right">
+                            {g.weight_grams > 0 ? g.weight_grams.toFixed(2) : "—"}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {formatINR(g.current_value, true)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
                 </div>
               </div>
             )}

@@ -4,13 +4,16 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Activity,
+  Banknote,
   Briefcase,
-  Building2,
+  Calculator,
+  Coins,
   Compass,
+  FolderKanban,
   Landmark,
   LayoutDashboard,
   LogOut,
+  PieChart,
   Settings,
   SlidersHorizontal,
   TrendingUp,
@@ -38,13 +41,16 @@ import {
 import type { UserInfo } from "@/lib/api";
 
 export const PORTAL_NAV_ITEMS = [
-  { href: "/dashboard", label: "ROI Command", icon: LayoutDashboard, module: "Core" },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, module: "Core" },
   { href: "/stocks", label: "Stocks", icon: TrendingUp, module: "Mod 1" },
-  { href: "/real-estate", label: "Mumbai Real Estate", icon: Building2, module: "Mod 2" },
+  { href: "/mutual-funds", label: "Mutual Funds", icon: PieChart, module: "MF" },
+  { href: "/bonds", label: "Bonds", icon: Landmark, module: "Debt" },
+  { href: "/cash", label: "Cash", icon: Banknote, module: "Liquid" },
+  { href: "/gold", label: "Gold Assets", icon: Coins, module: "Mod 6" },
   { href: "/portfolio", label: "Portfolio & Policy", icon: Briefcase, module: "Mod 3" },
-  { href: "/debt", label: "Debt Recalibration", icon: Landmark, module: "Mod 4" },
-  { href: "/algo-trading", label: "Value Algo Execution", icon: Activity, module: "Mod 5" },
+  { href: "/calculator", label: "Calculator", icon: Calculator, module: "Tools" },
   { href: "/settings", label: "Config & Benchmark", icon: Settings, module: "Config" },
+  { href: "/others", label: "Others", icon: FolderKanban, module: "PPF/NPS" },
 ] as const;
 
 interface AppSidebarProps {
@@ -99,7 +105,12 @@ export function AppSidebar({ user, onProvisionClick, onLogout }: AppSidebarProps
                 const active =
                   pathname === item.href ||
                   (item.href === "/stocks" &&
-                    (pathname.startsWith("/stocks/") || pathname.startsWith("/value-investing")));
+                    (pathname.startsWith("/stocks/") || pathname.startsWith("/value-investing"))) ||
+                  (item.href === "/calculator" &&
+                    (pathname.startsWith("/calculator/") ||
+                      pathname === "/real-estate" ||
+                      pathname === "/debt" ||
+                      pathname === "/algo-trading"));
                 return (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton

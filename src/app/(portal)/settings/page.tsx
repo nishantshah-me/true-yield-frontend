@@ -78,7 +78,7 @@ export default function SettingsPage() {
         </p>
         <h1 className="text-2xl font-bold tracking-tight">Config &amp; Benchmark</h1>
         <p className="text-sm text-muted-foreground mt-0.5">
-          Set your target annual return benchmark. All internal pass/fail checks across ROI Command,
+          Set your target annual return benchmark. All internal pass/fail checks across Dashboard,
           Portfolio &amp; Policy, and Real Estate compare net XIRR against this target.
         </p>
       </div>

@@ -27,7 +27,20 @@ import {
 import { api, type PortfolioResponse } from "@/lib/api";
 import { formatINR, formatPct } from "@/lib/finance-math";
 
-const CATEGORIES = ["All", "Equity", "Mutual Fund", "SGB", "Insurance Policy", "Real Estate"];
+const CATEGORIES = [
+  "All",
+  "Equity",
+  "Mutual Fund",
+  "Bond",
+  "Cash",
+  "Fixed Deposit",
+  "SGB",
+  "Real Estate",
+  "PPF",
+  "NPS",
+  "Insurance Policy",
+  "Other",
+];
 
 export default function PortfolioPage() {
   const [data, setData] = React.useState<PortfolioResponse | null>(null);

@@ -44,7 +44,7 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* Theme tokens from shadcn/ui preset b1x9M8ZeJW (base-maia / taupe). */
+/* Theme tokens from shadcn/ui preset b1x93NufXG (vega / taupe). */
 :root {
   --radius: 0.625rem;
   --background: oklch(1 0 0);

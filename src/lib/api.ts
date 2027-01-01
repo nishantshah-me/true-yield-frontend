@@ -92,6 +92,7 @@ export interface DashboardSummary {
     fd_benchmark_pct: number;
     equity_hurdle_pct: number;
     benchmark_pct: number;
+    surplus_cash?: number;
     advisor_notes: string;
   };
   kpis: {
@@ -172,6 +173,14 @@ export interface DashboardSummary {
     net_xirr_pct: number;
     exit_flag: string;
     stars: number;
+  }[];
+  gold_holdings?: {
+    name: string;
+    gold_type: string;
+    purity: string;
+    weight_grams: number;
+    invested_amount: number;
+    current_value: number;
   }[];
   liabilities?: {
     name: string;
@@ -436,6 +445,56 @@ export interface AlgoResponse {
   strategies: AlgoStrategy[];
 }
 
+export type GoldType =
+  | "Gold SGB"
+  | "Physical Gold"
+  | "Jewellery"
+  | "Gold ETF"
+  | "Gold Mutual Fund"
+  | "Digital Gold"
+  | "Other";
+
+export interface GoldHolding {
+  id: number;
+  name: string;
+  gold_type: GoldType;
+  purity: string;
+  weight_grams: number;
+  invested_amount: number;
+  current_value: number;
+  unrealized_gain: number;
+  gain_pct: number;
+  value_per_gram: number | null;
+  purchase_date: string | null;
+  notes: string;
+  updated_at: string;
+}
+
+export interface GoldTypeBreakdown {
+  gold_type: GoldType;
+  count: number;
+  weight_grams: number;
+  invested_amount: number;
+  current_value: number;
+  share_pct: number;
+}
+
+export interface GoldResponse {
+  summary: {
+    total_count: number;
+    total_weight_grams: number;
+    total_invested: number;
+    total_current_value: number;
+    total_gain: number;
+    gain_pct: number;
+    all_gold_value: number;
+    total_assets_all: number;
+    share_of_total_assets_pct: number;
+    by_type: GoldTypeBreakdown[];
+  };
+  holdings: GoldHolding[];
+}
+
 export const TOKEN_STORAGE_KEY = "trueyield_access_token";
 
 export function getApiBaseUrl(): string {
@@ -633,6 +692,10 @@ export const api = {
     apiRequest<PortfolioResponse>(
       `/api/v1/portfolio/holdings${assetClass && assetClass !== "All" ? `?asset_class=${encodeURIComponent(assetClass)}` : ""}`
     ),
+  listHoldingsByClasses: (assetClasses: string[]) =>
+    apiRequest<PortfolioResponse>(
+      `/api/v1/portfolio/holdings?asset_classes=${encodeURIComponent(assetClasses.join(","))}`
+    ),
   createHolding: (payload: Record<string, unknown>) =>
     apiRequest<PortfolioHolding>("/api/v1/portfolio/holdings", {
       method: "POST",
@@ -674,4 +737,43 @@ export const api = {
         body: JSON.stringify({ active, reason }),
       }
     ),
+
+  // Module 6: Gold Holdings
+  listGoldHoldings: (goldType?: string) =>
+    apiRequest<GoldResponse>(
+      `/api/v1/gold/holdings${goldType && goldType !== "All" ? `?gold_type=${encodeURIComponent(goldType)}` : ""}`
+    ),
+  createGoldHolding: (payload: {
+    name: string;
+    gold_type: GoldType;
+    purity: string;
+    weight_grams: number;
+    invested_amount: number;
+    current_value: number;
+    purchase_date?: string | null;
+    notes?: string;
+  }) =>
+    apiRequest<GoldHolding>("/api/v1/gold/holdings", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateGoldHolding: (
+    id: number,
+    payload: Partial<{
+      name: string;
+      gold_type: GoldType;
+      purity: string;
+      weight_grams: number;
+      invested_amount: number;
+      current_value: number;
+      purchase_date: string | null;
+      notes: string;
+    }>
+  ) =>
+    apiRequest<GoldHolding>(`/api/v1/gold/holdings/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteGoldHolding: (id: number) =>
+    apiRequest<void>(`/api/v1/gold/holdings/${id}`, { method: "DELETE" }),
 };
