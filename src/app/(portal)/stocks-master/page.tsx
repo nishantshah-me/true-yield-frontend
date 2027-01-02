@@ -7,6 +7,7 @@ import {
   Database,
   Globe,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
 } from "lucide-react";
@@ -87,8 +88,11 @@ export default function StocksMasterPage() {
   const [loading, setLoading] = React.useState(true);
   const [countryFilter, setCountryFilter] = React.useState<"All" | "India" | "USA" | "Other">("All");
   const [search, setSearch] = React.useState("");
+  const [page, setPage] = React.useState(1);
+  const PAGE_SIZE = 50;
   const [addOpen, setAddOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  const [syncingEod, setSyncingEod] = React.useState(false);
   const [form, setForm] = React.useState(DEFAULT_MASTER_FORM);
 
   // Assign to Client modal state
@@ -132,6 +136,17 @@ export default function StocksMasterPage() {
     });
   }, [items, countryFilter, search]);
 
+  React.useEffect(() => {
+    setPage(1);
+  }, [countryFilter, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginated = React.useMemo(
+    () => filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filtered, safePage]
+  );
+
   const handlePresetChange = (presetLabel: string) => {
     const preset = MARKET_PRESETS.find((p) => p.label === presetLabel);
     if (!preset) return;
@@ -165,6 +180,22 @@ export default function StocksMasterPage() {
       toast.error(err instanceof Error ? err.message : "Failed to save to Stocks Master");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSyncEod = async () => {
+    setSyncingEod(true);
+    try {
+      const res = await api.syncStockMasterEod();
+      toast.success(
+        `EOD Sync (${res.trade_date ?? "latest"}): updated ${res.master_prices_updated.toLocaleString("en-IN")} prices` +
+          (res.new_listings_added > 0 ? ` · +${res.new_listings_added} new listings` : "")
+      );
+      await loadMaster();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to sync NSE/BSE EOD prices");
+    } finally {
+      setSyncingEod(false);
     }
   };
 
@@ -244,10 +275,21 @@ export default function StocksMasterPage() {
             for one-click reuse across clients.
           </p>
         </div>
-        <Button type="button" onClick={() => setAddOpen(true)}>
-          <Plus className="size-4" />
-          Add to Stocks Master
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void handleSyncEod()}
+            disabled={syncingEod}
+          >
+            <RefreshCw className={`size-4 ${syncingEod ? "animate-spin" : ""}`} />
+            {syncingEod ? "Syncing EOD..." : "Sync NSE/BSE EOD"}
+          </Button>
+          <Button type="button" onClick={() => setAddOpen(true)}>
+            <Plus className="size-4" />
+            Add to Stocks Master
+          </Button>
+        </div>
       </div>
 
       {/* Filter & Search Bar */}
@@ -312,7 +354,7 @@ export default function StocksMasterPage() {
                 </TableRow>
               </TableHeader>
               <TableBody className="font-mono text-xs tabular-nums">
-                {filtered.map((item) => {
+                {paginated.map((item) => {
                   const mcap = item.current_price * item.diluted_shares_cr;
                   return (
                     <TableRow key={item.id}>
@@ -384,6 +426,40 @@ export default function StocksMasterPage() {
                 })}
               </TableBody>
             </Table>
+          )}
+          {filtered.length > PAGE_SIZE && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs text-muted-foreground">
+              <span>
+                Showing {(safePage - 1) * PAGE_SIZE + 1}–
+                {Math.min(safePage * PAGE_SIZE, filtered.length)} of{" "}
+                {filtered.length.toLocaleString("en-IN")} stocks
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2.5 text-xs"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <span className="font-mono tabular-nums">
+                  Page {safePage} / {totalPages}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2.5 text-xs"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
           )}
         </CardContent>
       </Card>

@@ -64,6 +64,14 @@ type StatusFilter = "All" | "Invested" | "Watchlist";
 type ValuationFilter = "All" | "Undervalued" | "Fair Value" | "Overvalued";
 type CircleFilter = "All" | "In Circle" | "Outside Circle";
 
+function getTodayDateString(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 const DEFAULT_FORM = {
   ticker: "",
   company_name: "",
@@ -73,7 +81,10 @@ const DEFAULT_FORM = {
   currency: "INR",
   scale_unit: "Cr",
   status: "Invested" as "Invested" | "Watchlist",
-  shares_owned: 100,
+  shares_owned: "" as number | string,
+  purchase_price: "" as number | string,
+  purchase_date: getTodayDateString(),
+  notes: "",
   in_circle_of_competence: true,
   current_price: 500,
   diluted_shares_cr: 50,
@@ -125,6 +136,7 @@ export default function StocksPage() {
   const [masterStocks, setMasterStocks] = React.useState<StockMasterItem[]>([]);
   const [sectorOptions, setSectorOptions] = React.useState<SectorMasterItem[]>([]);
   const [selectedMasterId, setSelectedMasterId] = React.useState<string>("");
+  const [stockDropdownOpen, setStockDropdownOpen] = React.useState(false);
   const [scanningId, setScanningId] = React.useState<number | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("All");
@@ -152,15 +164,31 @@ export default function StocksPage() {
 
   const openAddModal = (mode: "Invested" | "Watchlist") => {
     setSelectedMasterId("");
+    setStockDropdownOpen(false);
     setForm({
       ...DEFAULT_FORM,
       status: mode,
-      shares_owned: mode === "Invested" ? 100 : 0,
+      shares_owned: "",
+      purchase_price: "",
+      purchase_date: getTodayDateString(),
+      notes: "",
     });
     setAddOpen(true);
     void api.listStockMaster().then(setMasterStocks).catch(() => {});
     void api.listSectorMaster().then(setSectorOptions).catch(() => {});
   };
+
+  const filteredMasterStocks = React.useMemo(() => {
+    const q = form.company_name.trim().toLowerCase();
+    if (!q) return masterStocks.slice(0, 40);
+    return masterStocks
+      .filter(
+        (m) =>
+          m.company_name.toLowerCase().includes(q) ||
+          m.ticker.toLowerCase().includes(q)
+      )
+      .slice(0, 40);
+  }, [masterStocks, form.company_name]);
 
   const handlePickMaster = (masterIdStr: string) => {
     setSelectedMasterId(masterIdStr);
@@ -232,20 +260,53 @@ export default function StocksPage() {
 
   const handleAddStock = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.ticker.trim() || !form.company_name.trim()) return;
-    if (form.status === "Invested" && form.shares_owned <= 0) {
-      toast.error("Enter how many shares you own (greater than 0).");
+    const isInvested = form.status === "Invested";
+    if (!form.company_name.trim()) {
+      toast.error("Select or type a stock name.");
       return;
     }
-    if (form.current_price <= 0 || form.diluted_shares_cr <= 0 || form.base_revenue_cr <= 0) {
-      toast.error("Current price, diluted shares, and revenue must be greater than zero.");
-      return;
+    const parsedShares = Number(form.shares_owned);
+    const parsedPurchasePrice = Number(form.purchase_price);
+
+    if (isInvested) {
+      if (!Number.isFinite(parsedPurchasePrice) || parsedPurchasePrice <= 0) {
+        toast.error("Enter a purchase price greater than 0.");
+        return;
+      }
+      if (!Number.isFinite(parsedShares) || parsedShares <= 0) {
+        toast.error("Enter total number of shares greater than 0.");
+        return;
+      }
+    } else {
+      if (!form.ticker.trim()) {
+        toast.error("Enter a ticker symbol.");
+        return;
+      }
+      if (form.current_price <= 0 || form.diluted_shares_cr <= 0 || form.base_revenue_cr <= 0) {
+        toast.error("Current price, diluted shares, and revenue must be greater than zero.");
+        return;
+      }
     }
+
+    const derivedTicker =
+      form.ticker.trim().toUpperCase() ||
+      form.company_name
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "")
+        .slice(0, 12) ||
+      "STOCK";
+    const effectiveCurrentPrice = selectedMasterId
+      ? form.current_price
+      : isInvested
+        ? parsedPurchasePrice
+        : form.current_price;
+
     setSaving(true);
     try {
-      const marketCapCr = form.current_price * form.diluted_shares_cr;
+      const marketCapCr = effectiveCurrentPrice * form.diluted_shares_cr;
       await api.createThesis({
-        ticker: form.ticker.trim().toUpperCase(),
+        ticker: derivedTicker,
         company_name: form.company_name.trim(),
         sector: form.sector.trim() || "Industrials",
         country: form.country,
@@ -253,9 +314,12 @@ export default function StocksPage() {
         currency: form.currency,
         scale_unit: form.scale_unit,
         status: form.status,
-        shares_owned: form.status === "Invested" ? form.shares_owned : 0,
+        shares_owned: isInvested ? parsedShares : 0,
+        purchase_price: isInvested ? parsedPurchasePrice : null,
+        purchase_date: isInvested ? form.purchase_date || null : null,
+        notes: isInvested ? form.notes.trim() : "",
         in_circle_of_competence: form.in_circle_of_competence,
-        current_price: form.current_price,
+        current_price: effectiveCurrentPrice,
         diluted_shares_cr: form.diluted_shares_cr,
         base_revenue_cr: form.base_revenue_cr,
         revenue_growth_pct: form.revenue_growth_pct,
@@ -270,12 +334,12 @@ export default function StocksPage() {
         family_member_id: form.family_member_id,
       });
       toast.success(
-        form.status === "Invested"
-          ? `Added ${formatShares(form.shares_owned)} shares of ${form.ticker.trim().toUpperCase()} to Portfolio`
-          : `Added ${form.ticker.trim().toUpperCase()} to Watchlist`
+        isInvested
+          ? `Added ${formatShares(parsedShares)} shares of ${form.company_name.trim()} to Portfolio`
+          : `Added ${derivedTicker} to Watchlist`
       );
       setAddOpen(false);
-      setForm(DEFAULT_FORM);
+      setForm({ ...DEFAULT_FORM, purchase_date: getTodayDateString() });
       await loadStocks();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to add stock");
@@ -548,9 +612,23 @@ export default function StocksPage() {
                             <div className="font-mono font-semibold text-foreground">
                               {formatShares(s.shares_owned ?? 0)} shares
                             </div>
-                            <div className="text-[10px] text-emerald-700 font-medium">
-                              In Portfolio
-                            </div>
+                            {s.purchase_price != null && s.amount_invested != null ? (
+                              <div className="text-[10px] text-muted-foreground">
+                                @ {formatStockPrice(s.purchase_price, s.currency)} ·{" "}
+                                <span className="font-medium text-foreground">
+                                  {formatStockPrice(s.amount_invested, s.currency)}
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="text-[10px] text-emerald-700 font-medium">
+                                In Portfolio
+                              </div>
+                            )}
+                            {s.purchase_date && (
+                              <div className="text-[10px] text-muted-foreground">
+                                Bought {s.purchase_date}
+                              </div>
+                            )}
                           </div>
                         ) : (
                           <Badge variant="secondary" className="text-[10px]">
@@ -632,7 +710,7 @@ export default function StocksPage() {
         </CardContent>
       </Card>
 
-      {/* Add Stock Sheet — Portfolio or Watchlist, NO Buying Price */}
+      {/* Add Stock Sheet — Simplified Portfolio Add or Watchlist */}
       <Sheet open={addOpen} onOpenChange={setAddOpen}>
         <SheetContent side="right" className="w-full overflow-y-auto p-6 gap-0 sm:max-w-xl">
           <SheetHeader className="p-0 pb-4 pr-6">
@@ -640,32 +718,12 @@ export default function StocksPage() {
               {form.status === "Invested" ? "Add Stock to Portfolio" : "Add Stock to Watchlist"}
             </SheetTitle>
             <SheetDescription>
-              No buying price required. We only check whether it makes sense to keep, buy, or sell
-              based on today&apos;s price and the future of the business.
+              {form.status === "Invested"
+                ? "Select or type a stock name, enter purchase price, shares, and date."
+                : "Add a business to your watchlist to evaluate its intrinsic value and margin of safety."}
             </SheetDescription>
           </SheetHeader>
-        <form onSubmit={handleAddStock} className="space-y-3">
-          {masterStocks.length > 0 && (
-            <div className="space-y-1 rounded-lg border bg-muted/30 p-2.5">
-              <Label htmlFor="master-quickfill" className="text-[11px] font-semibold">
-                Quick-Fill from Stocks Master (saves re-typing across clients)
-              </Label>
-              <select
-                id="master-quickfill"
-                value={selectedMasterId}
-                onChange={(e) => handlePickMaster(e.target.value)}
-                className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
-              >
-                <option value="">-- Select from Stocks Master or enter new below --</option>
-                {masterStocks.map((m) => (
-                  <option key={m.id} value={String(m.id)}>
-                    {m.ticker} — {m.company_name} ({m.country} · {m.currency}/{m.scale_unit})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
+        <form onSubmit={handleAddStock} className="space-y-4">
           {/* Two-way mode toggle */}
           <div className="grid grid-cols-2 gap-2 rounded-lg border bg-muted/40 p-1">
             <button
@@ -674,7 +732,7 @@ export default function StocksPage() {
                 setForm((prev) => ({
                   ...prev,
                   status: "Invested",
-                  shares_owned: prev.shares_owned > 0 ? prev.shares_owned : 100,
+                  shares_owned: Number(prev.shares_owned) > 0 ? prev.shares_owned : "",
                 }))
               }
               className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
@@ -683,7 +741,7 @@ export default function StocksPage() {
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              Already in Portfolio
+              Add to Portfolio
             </button>
             <button
               type="button"
@@ -704,240 +762,383 @@ export default function StocksPage() {
             </button>
           </div>
 
-          <div
-            className={`grid gap-3 ${form.status === "Invested" ? "grid-cols-2" : "grid-cols-1"}`}
-          >
-            <div className="space-y-1">
-              <Label htmlFor="stock-ticker">Ticker</Label>
-              <Input
-                id="stock-ticker"
-                required
-                placeholder="e.g., ITC"
-                value={form.ticker}
-                onChange={(e) => setForm({ ...form, ticker: e.target.value })}
-              />
-            </div>
-            {form.status === "Invested" && (
-              <div className="space-y-1">
-                <Label htmlFor="stock-shares-owned">Shares Owned</Label>
+          {form.status === "Invested" ? (
+            <>
+              {/* 1. Select or Type stock name */}
+              <div className="relative space-y-1.5">
+                <Label htmlFor="stock-name-input">1. Stock Name</Label>
                 <Input
-                  id="stock-shares-owned"
-                  type="number"
-                  min={1}
-                  step="any"
+                  id="stock-name-input"
                   required
-                  placeholder="e.g., 1100"
-                  className="font-mono"
-                  value={form.shares_owned}
-                  onChange={(e) => setForm({ ...form, shares_owned: Number(e.target.value) })}
+                  autoComplete="off"
+                  placeholder="Select from list or type stock name (e.g., ITC Ltd, TCS)..."
+                  value={form.company_name}
+                  onFocus={() => setStockDropdownOpen(true)}
+                  onBlur={() => setStockDropdownOpen(false)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedMasterId("");
+                    setForm((prev) => ({ ...prev, company_name: val, ticker: "" }));
+                    setStockDropdownOpen(true);
+                  }}
+                />
+                {selectedMasterId && form.ticker && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Selected: <span className="font-mono font-semibold text-foreground">{form.ticker}</span> ·{" "}
+                    {form.exchange} ({form.currency})
+                  </p>
+                )}
+                {stockDropdownOpen && filteredMasterStocks.length > 0 && (
+                  <div className="absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-md border bg-popover p-1 shadow-md">
+                    {filteredMasterStocks.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          handlePickMaster(String(m.id));
+                          setStockDropdownOpen(false);
+                        }}
+                        className="flex w-full cursor-pointer items-center justify-between rounded-sm px-2.5 py-1.5 text-left text-xs hover:bg-accent"
+                      >
+                        <div>
+                          <span className="font-medium text-foreground">{m.company_name}</span>
+                          <span className="ml-2 font-mono text-[11px] text-muted-foreground">
+                            {m.ticker}
+                          </span>
+                        </div>
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          {formatStockPrice(m.current_price, m.currency)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Purchase price & 3. Total no of shares */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="stock-purchase-price">
+                    2. Purchase Price ({getCurrencySymbol(form.currency)})
+                  </Label>
+                  <Input
+                    id="stock-purchase-price"
+                    type="number"
+                    min={0.01}
+                    step="0.01"
+                    required
+                    placeholder="e.g., 450.00"
+                    className="font-mono"
+                    value={form.purchase_price}
+                    onChange={(e) => setForm({ ...form, purchase_price: e.target.value })}
+                  />
+                  {selectedMasterId && (
+                    <p className="text-[11px] text-muted-foreground">
+                      Current price: {formatStockPrice(form.current_price, form.currency)}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="stock-shares-owned">3. Total No. of Shares</Label>
+                  <Input
+                    id="stock-shares-owned"
+                    type="number"
+                    min={0.0001}
+                    step="any"
+                    required
+                    placeholder="e.g., 100"
+                    className="font-mono"
+                    value={form.shares_owned}
+                    onChange={(e) => setForm({ ...form, shares_owned: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              {/* 4. Calculated amount invested */}
+              <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-3.5 py-2.5">
+                <span className="text-xs font-medium text-muted-foreground">
+                  4. Amount Invested
+                </span>
+                <span className="font-mono text-base font-bold text-foreground tabular-nums">
+                  {Number(form.purchase_price) > 0 && Number(form.shares_owned) > 0
+                    ? formatStockPrice(
+                        Number(form.purchase_price) * Number(form.shares_owned),
+                        form.currency
+                      )
+                    : "—"}
+                </span>
+              </div>
+
+              {/* 5. Purchase date (Default today, allows backdated) */}
+              <div className="space-y-1.5">
+                <Label htmlFor="stock-purchase-date">5. Purchase Date</Label>
+                <Input
+                  id="stock-purchase-date"
+                  type="date"
+                  required
+                  value={form.purchase_date}
+                  onChange={(e) => setForm({ ...form, purchase_date: e.target.value })}
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Defaults to today. You can change this to any backdated purchase date.
+                </p>
+              </div>
+
+              {/* 6. Note / Comment */}
+              <div className="space-y-1.5">
+                <Label htmlFor="stock-notes">6. Note / Comment</Label>
+                <Textarea
+                  id="stock-notes"
+                  rows={2}
+                  placeholder="Optional note or comment about this purchase..."
+                  value={form.notes}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
                 />
               </div>
-            )}
-          </div>
+            </>
+          ) : (
+            <>
+              {masterStocks.length > 0 && (
+                <div className="space-y-1 rounded-lg border bg-muted/30 p-2.5">
+                  <Label htmlFor="master-quickfill" className="text-[11px] font-semibold">
+                    Quick-Fill from Stocks Master (saves re-typing across clients)
+                  </Label>
+                  <select
+                    id="master-quickfill"
+                    value={selectedMasterId}
+                    onChange={(e) => handlePickMaster(e.target.value)}
+                    className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+                  >
+                    <option value="">-- Select from Stocks Master or enter new below --</option>
+                    {masterStocks.map((m) => (
+                      <option key={m.id} value={String(m.id)}>
+                        {m.ticker} — {m.company_name} ({m.country} · {m.currency}/{m.scale_unit})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <Label htmlFor="stock-company">Company Name</Label>
-              <Input
-                id="stock-company"
-                required
-                placeholder="e.g., ITC Ltd"
-                value={form.company_name}
-                onChange={(e) => setForm({ ...form, company_name: e.target.value })}
+              <div className="grid grid-cols-1 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="stock-ticker">Ticker</Label>
+                  <Input
+                    id="stock-ticker"
+                    required
+                    placeholder="e.g., ITC"
+                    value={form.ticker}
+                    onChange={(e) => setForm({ ...form, ticker: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="stock-company">Company Name</Label>
+                  <Input
+                    id="stock-company"
+                    required
+                    placeholder="e.g., ITC Ltd"
+                    value={form.company_name}
+                    onChange={(e) => setForm({ ...form, company_name: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="stock-sector">Sector</Label>
+                  <Input
+                    id="stock-sector"
+                    list="stock-sector-datalist"
+                    placeholder="e.g., FMCG & Diversified"
+                    value={form.sector}
+                    onChange={(e) => setForm({ ...form, sector: e.target.value })}
+                  />
+                  <datalist id="stock-sector-datalist">
+                    {sectorOptions.map((sec) => (
+                      <option key={sec.id} value={sec.name} />
+                    ))}
+                  </datalist>
+                </div>
+              </div>
+
+              <AccountLinkSelect
+                id="stock-account"
+                label="Linked Demat Account"
+                value={form.account_id}
+                onChange={(accountId) => setForm({ ...form, account_id: accountId })}
+                preferredTypes={["Demat"]}
               />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="stock-sector">Sector</Label>
-              <Input
-                id="stock-sector"
-                list="stock-sector-datalist"
-                placeholder="e.g., FMCG & Diversified"
-                value={form.sector}
-                onChange={(e) => setForm({ ...form, sector: e.target.value })}
+
+              <FamilyMemberSelect
+                id="stock-family-member"
+                value={form.family_member_id}
+                onChange={(memberId) => setForm({ ...form, family_member_id: memberId })}
               />
-              <datalist id="stock-sector-datalist">
-                {sectorOptions.map((sec) => (
-                  <option key={sec.id} value={sec.name} />
-                ))}
-              </datalist>
-            </div>
-          </div>
 
-          <AccountLinkSelect
-            id="stock-account"
-            label="Linked Demat Account"
-            value={form.account_id}
-            onChange={(accountId) => setForm({ ...form, account_id: accountId })}
-            preferredTypes={["Demat"]}
-          />
+              <label className="flex cursor-pointer items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={form.in_circle_of_competence}
+                  onChange={(e) => setForm({ ...form, in_circle_of_competence: e.target.checked })}
+                  className="size-3.5 accent-primary"
+                />
+                <span className="font-medium">Within our Circle of Competence</span>
+              </label>
 
-          <FamilyMemberSelect
-            id="stock-family-member"
-            value={form.family_member_id}
-            onChange={(memberId) => setForm({ ...form, family_member_id: memberId })}
-          />
-
-          <label className="flex cursor-pointer items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
-            <input
-              type="checkbox"
-              checked={form.in_circle_of_competence}
-              onChange={(e) => setForm({ ...form, in_circle_of_competence: e.target.checked })}
-              className="size-3.5 accent-primary"
-            />
-            <span className="font-medium">Within our Circle of Competence</span>
-          </label>
-
-          <div className="space-y-1">
-            <Label>Country, Currency &amp; Scale</Label>
-            <select
-              value={
-                MARKET_PRESETS.find(
-                  (p) =>
-                    p.country === form.country &&
-                    p.exchange === form.exchange &&
-                    p.currency === form.currency
-                )?.label ?? MARKET_PRESETS[0].label
-              }
-              onChange={(e) => {
-                const p = MARKET_PRESETS.find((x) => x.label === e.target.value);
-                if (p) {
-                  setForm((prev) => ({
-                    ...prev,
-                    country: p.country,
-                    exchange: p.exchange,
-                    currency: p.currency,
-                    scale_unit: p.scale_unit,
-                  }));
-                }
-              }}
-              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs"
-            >
-              {MARKET_PRESETS.map((p) => (
-                <option key={p.label} value={p.label}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="pt-1">
-            <p className="mb-2 text-[11px] font-medium text-muted-foreground">
-              Business valuation inputs ({form.currency} · numbers in {form.scale_unit})
-            </p>
-            <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1">
-                <Label htmlFor="stock-cmp">
-                  Current Price ({getCurrencySymbol(form.currency)})
-                </Label>
-                <Input
-                  id="stock-cmp"
-                  type="number"
-                  min={0.01}
-                  step="0.01"
-                  required
-                  className="font-mono"
-                  value={form.current_price}
-                  onChange={(e) => setForm({ ...form, current_price: Number(e.target.value) })}
+                <Label>Country, Currency &amp; Scale</Label>
+                <select
+                  value={
+                    MARKET_PRESETS.find(
+                      (p) =>
+                        p.country === form.country &&
+                        p.exchange === form.exchange &&
+                        p.currency === form.currency
+                    )?.label ?? MARKET_PRESETS[0].label
+                  }
+                  onChange={(e) => {
+                    const p = MARKET_PRESETS.find((x) => x.label === e.target.value);
+                    if (p) {
+                      setForm((prev) => ({
+                        ...prev,
+                        country: p.country,
+                        exchange: p.exchange,
+                        currency: p.currency,
+                        scale_unit: p.scale_unit,
+                      }));
+                    }
+                  }}
+                  className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs"
+                >
+                  {MARKET_PRESETS.map((p) => (
+                    <option key={p.label} value={p.label}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="pt-1">
+                <p className="mb-2 text-[11px] font-medium text-muted-foreground">
+                  Business valuation inputs ({form.currency} · numbers in {form.scale_unit})
+                </p>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="stock-cmp">
+                      Current Price ({getCurrencySymbol(form.currency)})
+                    </Label>
+                    <Input
+                      id="stock-cmp"
+                      type="number"
+                      min={0.01}
+                      step="0.01"
+                      required
+                      className="font-mono"
+                      value={form.current_price}
+                      onChange={(e) => setForm({ ...form, current_price: Number(e.target.value) })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="stock-shares">Total Shares ({form.scale_unit})</Label>
+                    <Input
+                      id="stock-shares"
+                      type="number"
+                      min={0.01}
+                      step="0.01"
+                      required
+                      className="font-mono"
+                      value={form.diluted_shares_cr}
+                      onChange={(e) => setForm({ ...form, diluted_shares_cr: Number(e.target.value) })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="stock-revenue">
+                      Revenue ({getCurrencySymbol(form.currency)} {form.scale_unit})
+                    </Label>
+                    <Input
+                      id="stock-revenue"
+                      type="number"
+                      min={0.01}
+                      step="1"
+                      required
+                      className="font-mono"
+                      value={form.base_revenue_cr}
+                      onChange={(e) => setForm({ ...form, base_revenue_cr: Number(e.target.value) })}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="space-y-1">
+                  <Label htmlFor="stock-growth">Rev Growth %</Label>
+                  <Input
+                    id="stock-growth"
+                    type="number"
+                    step="0.5"
+                    className="font-mono"
+                    value={form.revenue_growth_pct}
+                    onChange={(e) => setForm({ ...form, revenue_growth_pct: Number(e.target.value) })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="stock-margin">EBITDA %</Label>
+                  <Input
+                    id="stock-margin"
+                    type="number"
+                    step="0.5"
+                    className="font-mono"
+                    value={form.ebitda_margin_pct}
+                    onChange={(e) => setForm({ ...form, ebitda_margin_pct: Number(e.target.value) })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="stock-wacc">WACC %</Label>
+                  <Input
+                    id="stock-wacc"
+                    type="number"
+                    step="0.25"
+                    className="font-mono"
+                    value={form.wacc_pct}
+                    onChange={(e) => setForm({ ...form, wacc_pct: Number(e.target.value) })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="stock-pe">Exit P/E</Label>
+                  <Input
+                    id="stock-pe"
+                    type="number"
+                    step="0.5"
+                    className="font-mono"
+                    value={form.exit_pe_multiple}
+                    onChange={(e) => setForm({ ...form, exit_pe_multiple: Number(e.target.value) })}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="stock-thesis">Why this business? (optional)</Label>
+                <Textarea
+                  id="stock-thesis"
+                  rows={2}
+                  placeholder="Moat, durability, and future business outlook..."
+                  value={form.thesis_summary}
+                  onChange={(e) => setForm({ ...form, thesis_summary: e.target.value })}
                 />
               </div>
+
               <div className="space-y-1">
-                <Label htmlFor="stock-shares">Total Shares ({form.scale_unit})</Label>
+                <Label htmlFor="stock-risks">Key Risks (optional)</Label>
                 <Input
-                  id="stock-shares"
-                  type="number"
-                  min={0.01}
-                  step="0.01"
-                  required
-                  className="font-mono"
-                  value={form.diluted_shares_cr}
-                  onChange={(e) => setForm({ ...form, diluted_shares_cr: Number(e.target.value) })}
+                  id="stock-risks"
+                  placeholder="e.g., Regulatory risk, margin pressure"
+                  value={form.key_risks}
+                  onChange={(e) => setForm({ ...form, key_risks: e.target.value })}
                 />
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="stock-revenue">
-                  Revenue ({getCurrencySymbol(form.currency)} {form.scale_unit})
-                </Label>
-                <Input
-                  id="stock-revenue"
-                  type="number"
-                  min={0.01}
-                  step="1"
-                  required
-                  className="font-mono"
-                  value={form.base_revenue_cr}
-                  onChange={(e) => setForm({ ...form, base_revenue_cr: Number(e.target.value) })}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="space-y-1">
-              <Label htmlFor="stock-growth">Rev Growth %</Label>
-              <Input
-                id="stock-growth"
-                type="number"
-                step="0.5"
-                className="font-mono"
-                value={form.revenue_growth_pct}
-                onChange={(e) => setForm({ ...form, revenue_growth_pct: Number(e.target.value) })}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="stock-margin">EBITDA %</Label>
-              <Input
-                id="stock-margin"
-                type="number"
-                step="0.5"
-                className="font-mono"
-                value={form.ebitda_margin_pct}
-                onChange={(e) => setForm({ ...form, ebitda_margin_pct: Number(e.target.value) })}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="stock-wacc">WACC %</Label>
-              <Input
-                id="stock-wacc"
-                type="number"
-                step="0.25"
-                className="font-mono"
-                value={form.wacc_pct}
-                onChange={(e) => setForm({ ...form, wacc_pct: Number(e.target.value) })}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="stock-pe">Exit P/E</Label>
-              <Input
-                id="stock-pe"
-                type="number"
-                step="0.5"
-                className="font-mono"
-                value={form.exit_pe_multiple}
-                onChange={(e) => setForm({ ...form, exit_pe_multiple: Number(e.target.value) })}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <Label htmlFor="stock-thesis">Why this business? (optional)</Label>
-            <Textarea
-              id="stock-thesis"
-              rows={2}
-              placeholder="Moat, durability, and future business outlook..."
-              value={form.thesis_summary}
-              onChange={(e) => setForm({ ...form, thesis_summary: e.target.value })}
-            />
-          </div>
-
-          <div className="space-y-1">
-            <Label htmlFor="stock-risks">Key Risks (optional)</Label>
-            <Input
-              id="stock-risks"
-              placeholder="e.g., Regulatory risk, margin pressure"
-              value={form.key_risks}
-              onChange={(e) => setForm({ ...form, key_risks: e.target.value })}
-            />
-          </div>
+            </>
+          )}
 
           <SheetFooter className="mt-6 flex-row justify-end gap-2 p-0">
             <Button type="button" variant="ghost" onClick={() => setAddOpen(false)}>
@@ -945,9 +1146,9 @@ export default function StocksPage() {
             </Button>
             <Button type="submit" disabled={saving}>
               {saving
-                ? "Adding..."
+                ? "Saving..."
                 : form.status === "Invested"
-                  ? "Add to Portfolio"
+                  ? "Save"
                   : "Add to Watchlist"}
             </Button>
           </SheetFooter>

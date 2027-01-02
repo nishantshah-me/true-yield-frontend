@@ -329,6 +329,10 @@ export interface EquityThesisData {
   scale_unit?: string;
   status: "Invested" | "Watchlist";
   shares_owned: number;
+  purchase_price?: number | null;
+  purchase_date?: string | null;
+  amount_invested?: number | null;
+  notes?: string;
   in_circle_of_competence: boolean;
   account_id?: number | null;
   account?: AccountSummary | null;
@@ -470,6 +474,17 @@ export interface StockMasterItem {
   thesis_summary: string;
   key_risks: string;
   updated_at: string;
+}
+
+export interface StockMasterSyncSummary {
+  trade_date: string | null;
+  nse_prices_loaded: number;
+  bse_prices_loaded: number;
+  new_listings_added: number;
+  master_prices_updated: number;
+  theses_prices_updated: number;
+  total_indian_master: number;
+  synced_at: string;
 }
 
 export interface SectorMasterItem {
@@ -1119,6 +1134,10 @@ export const api = {
   deleteStockMaster: (id: number) =>
     apiRequest<void>(`/api/v1/value-investing/master/${id}`, {
       method: "DELETE",
+    }),
+  syncStockMasterEod: () =>
+    apiRequest<StockMasterSyncSummary>("/api/v1/value-investing/master/sync-eod", {
+      method: "POST",
     }),
   listSectorMaster: () => apiRequest<SectorMasterItem[]>("/api/v1/value-investing/sectors"),
   createSectorMaster: (
