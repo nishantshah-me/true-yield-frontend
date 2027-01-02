@@ -450,6 +450,7 @@ export default function DashboardPage() {
         <KpiCard
           label="Net Worth"
           icon={<Wallet />}
+          accent="emerald"
           value={formatINR(sheet.net_worth, true)}
           valueClassName={sheet.net_worth < 0 ? "text-destructive" : undefined}
           badge={{
@@ -462,6 +463,7 @@ export default function DashboardPage() {
         <KpiCard
           label="Total Assets"
           icon={<Landmark />}
+          accent="blue"
           value={formatINR(sheet.total_assets, true)}
           badge={
             data.kpis.total_invested > 0
@@ -478,6 +480,7 @@ export default function DashboardPage() {
         <KpiCard
           label="Total Liabilities"
           icon={<CreditCard />}
+          accent="rose"
           value={formatINR(sheet.total_liabilities, true)}
           badge={
             data.kpis.annual_debt_savings_potential > 0
@@ -505,6 +508,7 @@ export default function DashboardPage() {
         <KpiCard
           label="Portfolio Net XIRR"
           icon={<Gauge />}
+          accent="violet"
           value={formatPct(data.kpis.portfolio_net_xirr_pct)}
           badge={{
             text: `${Math.abs(Math.round(data.kpis.fd_spread_bps))} bps`,

@@ -5,6 +5,7 @@ import { Banknote, Building2, Pencil, Percent, PieChart, Plus, Trash2 } from "lu
 import { toast } from "sonner";
 
 import { AccountLinkSelect, LinkedAccountBadge } from "@/components/account-link-select";
+import { FamilyMemberBadge, FamilyMemberSelect } from "@/components/family-member-select";
 import {
   EMERALD_BAR_RAMP,
   HorizontalBarChartCard,
@@ -74,6 +75,7 @@ interface PropertyFormState {
   purchase_date: string;
   notes: string;
   account_id: number | null;
+  family_member_id: number | null;
 }
 
 const DEFAULT_FORM: PropertyFormState = {
@@ -89,6 +91,7 @@ const DEFAULT_FORM: PropertyFormState = {
   purchase_date: "",
   notes: "",
   account_id: null,
+  family_member_id: null,
 };
 
 function formatSqft(sqft: number): string {
@@ -155,6 +158,7 @@ export default function PropertiesPage() {
       purchase_date: item.purchase_date ?? "",
       notes: item.notes,
       account_id: item.account_id ?? null,
+      family_member_id: item.family_member_id ?? null,
     });
     setSheetOpen(true);
   };
@@ -188,6 +192,7 @@ export default function PropertiesPage() {
         purchase_date: form.purchase_date.trim() || null,
         notes: form.notes.trim(),
         account_id: form.account_id,
+        family_member_id: form.family_member_id,
       };
       if (editingId !== null) {
         await api.updateProperty(editingId, payload);
@@ -425,7 +430,10 @@ export default function PropertiesPage() {
                           .filter(Boolean)
                           .join(" · ") || "—"}
                       </div>
-                      {item.account && <LinkedAccountBadge account={item.account} className="mt-1" />}
+                      <div className="flex flex-wrap items-center gap-1">
+                        {item.account && <LinkedAccountBadge account={item.account} className="mt-1" />}
+                        <FamilyMemberBadge member={item.family_member} className="mt-1" />
+                      </div>
                       {item.notes && (
                         <div className="max-w-[260px] truncate text-[11px] text-muted-foreground">
                           {item.notes}
@@ -681,6 +689,12 @@ export default function PropertiesPage() {
               value={form.account_id}
               onChange={(accountId) => setForm({ ...form, account_id: accountId })}
               preferredTypes={["Saving", "Current", "Loan Account", "Other"]}
+            />
+
+            <FamilyMemberSelect
+              id="prop-family-member"
+              value={form.family_member_id}
+              onChange={(memberId) => setForm({ ...form, family_member_id: memberId })}
             />
 
             <div className="space-y-1">

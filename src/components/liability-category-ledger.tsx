@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 
 import { AccountLinkSelect, LinkedAccountBadge } from "@/components/account-link-select";
+import { FamilyMemberBadge, FamilyMemberSelect } from "@/components/family-member-select";
 import { KpiCard } from "@/components/kpi-card";
 
 import { Badge } from "@/components/ui/badge";
@@ -100,6 +101,7 @@ export function LiabilityCategoryLedger({
       tax_deductible: opt.defaultTaxDeductible,
       notes: "",
       account_id: null as number | null,
+      family_member_id: null as number | null,
     }),
     []
   );
@@ -155,6 +157,7 @@ export function LiabilityCategoryLedger({
       tax_deductible: item.tax_deductible,
       notes: item.notes,
       account_id: item.account_id ?? null,
+      family_member_id: item.family_member_id ?? null,
     });
     setDialogOpen(true);
   };
@@ -190,6 +193,7 @@ export function LiabilityCategoryLedger({
           tax_deductible: form.tax_deductible,
           notes: form.notes.trim(),
           account_id: form.account_id,
+          family_member_id: form.family_member_id,
         });
         toast.success("Liability updated");
       } else {
@@ -199,6 +203,7 @@ export function LiabilityCategoryLedger({
           lender: form.lender.trim() || defaultOpt.defaultLender,
           notes: form.notes.trim(),
           account_id: form.account_id,
+          family_member_id: form.family_member_id,
         });
         toast.success("Liability added to balance sheet");
       }
@@ -360,6 +365,7 @@ export function LiabilityCategoryLedger({
                         </Badge>
                       )}
                       {item.account && <LinkedAccountBadge account={item.account} className="mt-1 ml-1" />}
+                      <FamilyMemberBadge member={item.family_member} className="mt-1 ml-1" />
                       {item.notes && (
                         <div className="mt-0.5 max-w-[260px] truncate text-[11px] text-muted-foreground">
                           {item.notes}
@@ -546,6 +552,12 @@ export function LiabilityCategoryLedger({
                 ? ["Credit Card", "Saving", "Current"]
                 : ["Loan Account", "Saving", "Current"]
             }
+          />
+
+          <FamilyMemberSelect
+            id="liab-family-member"
+            value={form.family_member_id}
+            onChange={(memberId) => setForm({ ...form, family_member_id: memberId })}
           />
 
           <div className="space-y-1">

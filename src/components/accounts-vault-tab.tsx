@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { FamilyMemberBadge, FamilyMemberSelect } from "@/components/family-member-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -223,6 +224,7 @@ interface AccountFormState {
   institution: string;
   holder_name: string;
   portal_url: string;
+  family_member_id: number | null;
   secret: AccountSecretPayload;
 }
 
@@ -232,6 +234,7 @@ const DEFAULT_FORM: AccountFormState = {
   institution: "",
   holder_name: "",
   portal_url: "",
+  family_member_id: null,
   secret: emptySecretPayload(),
 };
 
@@ -487,6 +490,7 @@ export function AccountsVaultTab() {
       institution: acc.institution,
       holder_name: acc.holder_name,
       portal_url: acc.portal_url,
+      family_member_id: acc.family_member_id ?? null,
       secret: {
         ...emptySecretPayload(),
         ...secret,
@@ -697,6 +701,7 @@ export function AccountsVaultTab() {
           encryption_version: VAULT_ENCRYPTION_VERSION,
           has_credentials: hasCredentials,
           has_nominee: hasNominee,
+          family_member_id: form.family_member_id,
         });
       } else {
         saved = await api.createAccount({
@@ -711,6 +716,7 @@ export function AccountsVaultTab() {
           encryption_version: VAULT_ENCRYPTION_VERSION,
           has_credentials: hasCredentials,
           has_nominee: hasNominee,
+          family_member_id: form.family_member_id,
         });
       }
 
@@ -1175,6 +1181,7 @@ export function AccountsVaultTab() {
                                 {acc.documents.length === 1 ? "doc" : "docs"}
                               </Badge>
                             )}
+                            <FamilyMemberBadge member={acc.family_member} />
                           </div>
                           <p className="text-xs text-muted-foreground">
                             {[acc.institution, acc.holder_name, acc.masked_number]
@@ -1446,6 +1453,20 @@ export function AccountsVaultTab() {
                 onChange={(e) => setForm((prev) => ({ ...prev, portal_url: e.target.value }))}
               />
             </div>
+
+            <FamilyMemberSelect
+              id="acc-family-member"
+              value={form.family_member_id}
+              onChange={(memberId, member) =>
+                setForm((prev) => ({
+                  ...prev,
+                  family_member_id: memberId,
+                  holder_name:
+                    !prev.holder_name.trim() && member ? member.full_name : prev.holder_name,
+                }))
+              }
+              helperText="Assign this linked account to a family member or keep it under Self."
+            />
 
             {/* Encrypted Account Identifiers */}
             <div className="space-y-3 rounded-lg border bg-muted/20 p-3.5">

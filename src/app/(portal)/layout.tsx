@@ -11,6 +11,7 @@ import { AppSidebar, findActivePortalNav } from "@/components/app-sidebar";
 import { useAuth } from "@/components/auth-provider";
 import { useBlueprint } from "@/components/blueprint-provider";
 import { ClientSignInModal } from "@/components/client-signin-modal";
+import { ProfileMenu } from "@/components/profile-menu";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -35,7 +36,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { api } from "@/lib/api";
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading, logout } = useAuth();
+  const { user, loading, logout, activeClientId, refreshClients } = useAuth();
   const { enabled: blueprintOn, toggle: toggleBlueprint } = useBlueprint();
   const pathname = usePathname();
   const router = useRouter();
@@ -65,6 +66,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     e.preventDefault();
     try {
       await api.provisionClient(provisionForm);
+      await refreshClients();
       toast.success(`Provisioned offline client account for ${provisionForm.full_name}`);
       setProvisionOpen(false);
       setProvisionForm({
@@ -125,7 +127,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
       />
 
       <SidebarInset>
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-background/95 px-4 backdrop-blur-sm no-print">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-primary/15 bg-card/85 px-4 backdrop-blur-md no-print">
           <div className="flex items-center gap-2 min-w-0">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
@@ -149,19 +151,25 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                 <BreadcrumbSeparator className="hidden md:block" />
                 <BreadcrumbItem>
                   <BreadcrumbPage className="font-medium">
-                    {activeItem?.label ?? "TrueYield OS"}
+                    {activeItem?.label ??
+                      (pathname === "/clients"
+                        ? "Clients"
+                        : pathname === "/advisors"
+                          ? "Advisors"
+                          : "TrueYield OS")}
                   </BreadcrumbPage>
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>
             {activeItem && (
-              <span className="hidden rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">
+              <span className="hidden rounded-md border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-medium text-primary sm:inline">
                 {activeItem.module}
               </span>
             )}
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <AlertsBell />
+            <AlertsBell key={`alerts-${activeClientId ?? "self"}`} />
+            <ProfileMenu onLogout={handleLogout} />
             <Button
               type="button"
               variant={blueprintOn ? "default" : "outline"}
@@ -175,7 +183,9 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">{children}</main>
+        <main key={`main-${activeClientId ?? "self"}`} className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+          {children}
+        </main>
       </SidebarInset>
 
       {/* Advisor Offline Client Provisioning Sheet */}

@@ -1,11 +1,22 @@
 "use client";
 
 import * as React from "react";
-import { Bell, CheckCircle2, KeyRound, Mail, MessageSquare, Save, Settings, Target } from "lucide-react";
+import {
+  Bell,
+  CheckCircle2,
+  KeyRound,
+  Mail,
+  MessageSquare,
+  Save,
+  Settings,
+  Target,
+  Users,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { AccountsVaultTab } from "@/components/accounts-vault-tab";
 import { useAuth } from "@/components/auth-provider";
+import { FamilyMembersTab } from "@/components/family-members-tab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,7 +28,7 @@ import { api } from "@/lib/api";
 
 const BENCHMARK_PRESETS = [12, 14, 15, 18, 20, 25];
 
-type SettingsTab = "benchmark" | "mandate" | "notifications" | "accounts";
+type SettingsTab = "benchmark" | "mandate" | "notifications" | "accounts" | "family";
 
 const SETTINGS_TABS: {
   id: SettingsTab;
@@ -28,6 +39,7 @@ const SETTINGS_TABS: {
   { id: "mandate", label: "Mandate Defaults", icon: Settings },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "accounts", label: "Accounts & Vault", icon: KeyRound },
+  { id: "family", label: "Family Members", icon: Users },
 ];
 
 export default function SettingsPage() {
@@ -53,7 +65,8 @@ export default function SettingsPage() {
         tabParam === "benchmark" ||
         tabParam === "mandate" ||
         tabParam === "notifications" ||
-        tabParam === "accounts"
+        tabParam === "accounts" ||
+        tabParam === "family"
       ) {
         setActiveTab(tabParam);
       }
@@ -176,6 +189,10 @@ export default function SettingsPage() {
       {activeTab === "accounts" ? (
         <div role="tabpanel">
           <AccountsVaultTab />
+        </div>
+      ) : activeTab === "family" ? (
+        <div role="tabpanel">
+          <FamilyMembersTab />
         </div>
       ) : (
       <form onSubmit={handleSave} className="space-y-5">

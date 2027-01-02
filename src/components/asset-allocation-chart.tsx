@@ -45,35 +45,35 @@ const chartConfig = {
   },
   realEstate: {
     label: "Real Estate",
-    color: "#2f5d50",
+    color: "#0d9488",
   },
   mutualFunds: {
     label: "Mutual Funds",
-    color: "#4f786d",
+    color: "#2563eb",
   },
   stocks: {
     label: "Stocks",
-    color: "#5f8f4e",
+    color: "#16a34a",
   },
   bonds: {
     label: "Bonds",
-    color: "#6b5b95",
+    color: "#7c3aed",
   },
   gold: {
     label: "Gold",
-    color: "#b8892a",
+    color: "#d97706",
   },
   vehicles: {
     label: "Vehicles",
-    color: "#6d7d74",
+    color: "#0891b2",
   },
   cash: {
     label: "Cash",
-    color: "#4e7094",
+    color: "#0284c7",
   },
   other: {
     label: "Others",
-    color: "#7f6858",
+    color: "#db2777",
   },
 } satisfies ChartConfig;
 
@@ -205,6 +205,7 @@ export function AssetAllocationChart({ data }: AssetAllocationChartProps) {
         value: slice.amount,
         valueText: formatINR(slice.amount, true),
         pctText: `${slice.pct.toFixed(0)}%`,
+        color: chartConfig[slice.category].color,
         href: slice.href,
         title: `${slice.label}: ${formatINR(slice.amount)} (${slice.pct.toFixed(1)}%)`,
       })),
@@ -213,12 +214,8 @@ export function AssetAllocationChart({ data }: AssetAllocationChartProps) {
 
   const sliceColors = React.useMemo(() => {
     const map: Partial<Record<AllocationKey, string>> = {};
-    slices.forEach((slice, idx) => {
-      const mappedIdx =
-        slices.length <= 1
-          ? EMERALD_BAR_RAMP.length - 1
-          : Math.round((idx / (slices.length - 1)) * (EMERALD_BAR_RAMP.length - 1));
-      map[slice.category] = EMERALD_BAR_RAMP[mappedIdx];
+    slices.forEach((slice) => {
+      map[slice.category] = chartConfig[slice.category].color;
     });
     return map;
   }, [slices]);

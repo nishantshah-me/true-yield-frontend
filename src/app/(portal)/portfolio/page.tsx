@@ -5,6 +5,7 @@ import { AlertTriangle, Gauge, Percent, Plus, Star, Trash2, Wallet } from "lucid
 import { toast } from "sonner";
 
 import { AccountLinkSelect, LinkedAccountBadge } from "@/components/account-link-select";
+import { FamilyMemberBadge, FamilyMemberSelect } from "@/components/family-member-select";
 import { KpiCard } from "@/components/kpi-card";
 
 import { Badge } from "@/components/ui/badge";
@@ -63,6 +64,7 @@ export default function PortfolioPage() {
     holding_years: 2.0,
     notes: "",
     account_id: null as number | null,
+    family_member_id: null as number | null,
   });
 
   const loadHoldings = React.useCallback(async (cat: string) => {
@@ -241,7 +243,10 @@ export default function PortfolioPage() {
                   <TableCell className="font-sans">
                     <div className="font-semibold">{h.name}</div>
                     <div className="text-[11px] text-muted-foreground">{h.plan_type} Plan</div>
-                    {h.account && <LinkedAccountBadge account={h.account} className="mt-1" />}
+                    <div className="flex flex-wrap items-center gap-1">
+                      {h.account && <LinkedAccountBadge account={h.account} className="mt-1" />}
+                      <FamilyMemberBadge member={h.family_member} className="mt-1" />
+                    </div>
                   </TableCell>
                   <TableCell className="font-sans">
                     <div className="text-xs font-medium">{h.asset_class}</div>
@@ -403,6 +408,11 @@ export default function PortfolioPage() {
             id="portfolio-account"
             value={form.account_id}
             onChange={(accountId) => setForm({ ...form, account_id: accountId })}
+          />
+          <FamilyMemberSelect
+            id="portfolio-family-member"
+            value={form.family_member_id}
+            onChange={(memberId) => setForm({ ...form, family_member_id: memberId })}
           />
           <SheetFooter className="mt-6 flex-row justify-end gap-2 p-0">
             <Button type="button" variant="ghost" onClick={() => setAddOpen(false)}>Cancel</Button>

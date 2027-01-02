@@ -5,6 +5,7 @@ import { Car, Pencil, PieChart, Plus, ShieldAlert, Trash2, TrendingDown } from "
 import { toast } from "sonner";
 
 import { AccountLinkSelect, LinkedAccountBadge } from "@/components/account-link-select";
+import { FamilyMemberBadge, FamilyMemberSelect } from "@/components/family-member-select";
 import {
   EMERALD_BAR_RAMP,
   HorizontalBarChartCard,
@@ -60,6 +61,7 @@ interface VehicleFormState {
   insurance_expiry: string;
   notes: string;
   account_id: number | null;
+  family_member_id: number | null;
 }
 
 const DEFAULT_FORM: VehicleFormState = {
@@ -73,6 +75,7 @@ const DEFAULT_FORM: VehicleFormState = {
   insurance_expiry: "",
   notes: "",
   account_id: null,
+  family_member_id: null,
 };
 
 type InsuranceStatus = "none" | "expired" | "soon" | "active";
@@ -153,6 +156,7 @@ export default function VehiclesPage() {
       insurance_expiry: item.insurance_expiry ?? "",
       notes: item.notes,
       account_id: item.account_id ?? null,
+      family_member_id: item.family_member_id ?? null,
     });
     setSheetOpen(true);
   };
@@ -185,6 +189,7 @@ export default function VehiclesPage() {
         insurance_expiry: form.insurance_expiry.trim() || null,
         notes: form.notes.trim(),
         account_id: form.account_id,
+        family_member_id: form.family_member_id,
       };
       if (editingId !== null) {
         await api.updateVehicle(editingId, payload);
@@ -412,7 +417,10 @@ export default function VehiclesPage() {
                           {[item.make_model, item.registration_no].filter(Boolean).join(" · ") ||
                             "—"}
                         </div>
-                        {item.account && <LinkedAccountBadge account={item.account} className="mt-1" />}
+                        <div className="flex flex-wrap items-center gap-1">
+                          {item.account && <LinkedAccountBadge account={item.account} className="mt-1" />}
+                          <FamilyMemberBadge member={item.family_member} className="mt-1" />
+                        </div>
                         {item.notes && (
                           <div className="max-w-[260px] truncate text-[11px] text-muted-foreground">
                             {item.notes}
@@ -645,6 +653,12 @@ export default function VehiclesPage() {
               value={form.account_id}
               onChange={(accountId) => setForm({ ...form, account_id: accountId })}
               preferredTypes={["Saving", "Current", "Loan Account", "Insurance Policy", "Other"]}
+            />
+
+            <FamilyMemberSelect
+              id="veh-family-member"
+              value={form.family_member_id}
+              onChange={(memberId) => setForm({ ...form, family_member_id: memberId })}
             />
 
             <div className="space-y-1">

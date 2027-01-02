@@ -125,17 +125,9 @@ export function NetWorthBarCard({
           : `${equityOwnedPct.toFixed(0)}% equity owned`;
 
   const metrics: MetricCell[] = [
-    ...segments.map((seg) => ({
-      id: seg.id,
-      label: seg.label,
-      dotColor: seg.color,
-      value: formatINR(seg.amount, true),
-      footnote: seg.sublabel,
-      footnoteTone: "muted" as const,
-    })),
     {
       id: "total-assets",
-      label: "Total assets",
+      label: "Assets",
       value: formatINR(totalAssets, true),
       footnote: totalInvested > 0 ? `Cost ${formatINR(totalInvested, true)}` : "All balance sheet assets",
       footnoteTone: "muted",
@@ -152,7 +144,7 @@ export function NetWorthBarCard({
     },
     {
       id: "net-worth",
-      label: "Net worth",
+      label: "Net Worth",
       value: formatINR(netWorth, true),
       footnote: netWorthFootnote,
       footnoteTone: netWorth < 0 ? "negative" : totalLiabilities <= 0 && totalAssets > 0 ? "positive" : "muted",
@@ -207,8 +199,8 @@ export function NetWorthBarCard({
         )}
       </div>
 
-      {/* 6-Column Summary Metrics */}
-      <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
+      {/* 3-Column Summary Metrics */}
+      <div className="mt-5 grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-3">
         {metrics.map((metric) => (
           <div key={metric.id} className="min-w-0 space-y-1.5">
             <div className="flex items-center gap-1.5 text-[13px] text-[#555a60] dark:text-muted-foreground">

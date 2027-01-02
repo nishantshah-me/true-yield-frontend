@@ -5,22 +5,22 @@ import Link from "next/link";
 
 import { cn } from "@/lib/utils";
 
-/** Cohesive sage-to-emerald horizontal bar ramp matching the reference chart. */
+/** Cohesive emerald-to-teal horizontal bar ramp. */
 export const EMERALD_BAR_RAMP = [
-  "#a8c7b8",
-  "#8db8a4",
-  "#70a78f",
-  "#56977b",
-  "#3f8869",
-  "#247958",
+  "#6ee7b7",
+  "#34d399",
+  "#10b981",
+  "#059669",
+  "#047857",
+  "#065f46",
 ];
 
-/** Subtle muted terracotta/rose ramp for liabilities & debt obligations. */
+/** Vibrant coral-to-crimson ramp for liabilities & debt obligations. */
 export const ROSE_BAR_RAMP = [
-  "#cfa099",
-  "#b87066",
-  "#9c4f44",
-  "#823e34",
+  "#fda4af",
+  "#fb7185",
+  "#f43f5e",
+  "#e11d48",
 ];
 
 export interface HorizontalBarItem {

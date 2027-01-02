@@ -5,6 +5,7 @@ import { Coins, Pencil, PieChart, Plus, Scale, Trash2, TrendingUp } from "lucide
 import { toast } from "sonner";
 
 import { AccountLinkSelect, LinkedAccountBadge } from "@/components/account-link-select";
+import { FamilyMemberBadge, FamilyMemberSelect } from "@/components/family-member-select";
 import {
   EMERALD_BAR_RAMP,
   HorizontalBarChartCard,
@@ -87,6 +88,7 @@ interface GoldFormState {
   purchase_date: string;
   notes: string;
   account_id: number | null;
+  family_member_id: number | null;
 }
 
 const EMPTY_FORM: GoldFormState = {
@@ -99,6 +101,7 @@ const EMPTY_FORM: GoldFormState = {
   purchase_date: "",
   notes: "",
   account_id: null,
+  family_member_id: null,
 };
 
 function formatGrams(grams: number): string {
@@ -154,6 +157,7 @@ export default function GoldPage() {
       purchase_date: item.purchase_date ?? "",
       notes: item.notes ?? "",
       account_id: item.account_id ?? null,
+      family_member_id: item.family_member_id ?? null,
     });
     setDialogOpen(true);
   };
@@ -192,6 +196,7 @@ export default function GoldPage() {
       purchase_date: form.purchase_date ? form.purchase_date : null,
       notes: form.notes.trim(),
       account_id: form.account_id,
+      family_member_id: form.family_member_id,
     };
 
     setSaving(true);
@@ -410,7 +415,10 @@ export default function GoldPage() {
                           Purchased {item.purchase_date}
                         </div>
                       )}
-                      {item.account && <LinkedAccountBadge account={item.account} className="mt-1" />}
+                      <div className="flex flex-wrap items-center gap-1">
+                        {item.account && <LinkedAccountBadge account={item.account} className="mt-1" />}
+                        <FamilyMemberBadge member={item.family_member} className="mt-1" />
+                      </div>
                     </TableCell>
                     <TableCell className="font-sans">
                       <Badge variant="outline" className="text-[10px] font-medium">
@@ -617,6 +625,12 @@ export default function GoldPage() {
             value={form.account_id}
             onChange={(accountId) => setForm({ ...form, account_id: accountId })}
             preferredTypes={["Demat", "Saving", "Current", "Other"]}
+          />
+
+          <FamilyMemberSelect
+            id="gold-family-member"
+            value={form.family_member_id}
+            onChange={(memberId) => setForm({ ...form, family_member_id: memberId })}
           />
 
           <div className="space-y-1">

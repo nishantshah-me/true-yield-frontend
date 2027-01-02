@@ -6,6 +6,7 @@ import { ArrowUpRight, Gauge, Landmark, Percent, Plus, Star, Trash2, Wallet } fr
 import { toast } from "sonner";
 
 import { AccountLinkSelect, LinkedAccountBadge } from "@/components/account-link-select";
+import { FamilyMemberBadge, FamilyMemberSelect } from "@/components/family-member-select";
 import { KpiCard } from "@/components/kpi-card";
 
 import { Badge } from "@/components/ui/badge";
@@ -129,6 +130,7 @@ export function AssetClassLedger({
       holding_years: 2.0,
       notes: "",
       account_id: null as number | null,
+      family_member_id: null as number | null,
     }),
     []
   );
@@ -234,6 +236,7 @@ export function AssetClassLedger({
         source: form.source.trim() || defaultOpt.defaultSource,
         notes: form.notes.trim(),
         account_id: form.account_id,
+        family_member_id: form.family_member_id,
       });
       toast.success(`${form.asset_class} holding added`);
       setAddOpen(false);
@@ -494,7 +497,10 @@ export function AssetClassLedger({
                       {showPlanTypeBadge && (
                         <div className="text-[11px] text-muted-foreground">{h.plan_type} Plan</div>
                       )}
-                      {h.account && <LinkedAccountBadge account={h.account} className="mt-1" />}
+                      <div className="flex flex-wrap items-center gap-1">
+                        {h.account && <LinkedAccountBadge account={h.account} className="mt-1" />}
+                        <FamilyMemberBadge member={h.family_member} className="mt-1" />
+                      </div>
                       {h.notes && (
                         <div className="max-w-[260px] truncate text-[11px] text-muted-foreground">
                           {h.notes}
@@ -702,6 +708,12 @@ export function AssetClassLedger({
             value={form.account_id}
             onChange={(accountId) => setForm({ ...form, account_id: accountId })}
             preferredTypes={preferredAccountTypesForAsset(form.asset_class)}
+          />
+
+          <FamilyMemberSelect
+            id="ledger-family-member"
+            value={form.family_member_id}
+            onChange={(memberId) => setForm({ ...form, family_member_id: memberId })}
           />
 
           <div className="space-y-1">

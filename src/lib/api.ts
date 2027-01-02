@@ -59,6 +59,30 @@ export interface UserInfo {
   client_profile: ClientProfile | null;
 }
 
+export interface ClientSummary {
+  id: number;
+  client_code: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  city: string;
+  risk_profile: string;
+  tax_bracket_pct: number;
+  fd_benchmark_pct: number;
+  equity_hurdle_pct: number;
+  is_active: boolean;
+}
+
+export interface AdvisorSummary {
+  id: number;
+  full_name: string;
+  email: string;
+  is_active: boolean;
+  is_cio: boolean;
+  client_count: number;
+  created_at: string;
+}
+
 export interface FDPreset {
   id: string;
   label: string;
@@ -213,6 +237,31 @@ export type AccountType =
   | "EPF / PF"
   | "Other";
 
+export type FamilyRelationship = "Spouse" | "Child" | "Parent" | "Sibling" | "HUF" | "Other";
+
+export interface FamilyMemberSummary {
+  id: number;
+  full_name: string;
+  relationship: FamilyRelationship;
+}
+
+export interface FamilyMemberRecord {
+  id: number;
+  client_id: number;
+  full_name: string;
+  relationship: FamilyRelationship;
+  email: string;
+  phone: string;
+  pan_masked: string;
+  tax_bracket_pct: number;
+  notes: string;
+  linked_accounts_count: number;
+  linked_assets_count: number;
+  linked_liabilities_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface AccountSummary {
   id: number;
   label: string;
@@ -259,6 +308,8 @@ export interface AccountRecord {
   encryption_version: string;
   has_credentials: boolean;
   has_nominee: boolean;
+  family_member_id?: number | null;
+  family_member?: FamilyMemberSummary | null;
   linked_assets_count: number;
   linked_liabilities_count: number;
   linked_total_count: number;
@@ -272,11 +323,17 @@ export interface EquityThesisData {
   ticker: string;
   company_name: string;
   sector: string;
+  country?: string;
+  exchange?: string;
+  currency?: string;
+  scale_unit?: string;
   status: "Invested" | "Watchlist";
   shares_owned: number;
   in_circle_of_competence: boolean;
   account_id?: number | null;
   account?: AccountSummary | null;
+  family_member_id?: number | null;
+  family_member?: FamilyMemberSummary | null;
   current_price: number;
   diluted_shares_cr: number;
   base_revenue_cr: number;
@@ -353,9 +410,77 @@ export interface EquityThesisData {
     filename: string;
     doc_type: string;
     file_size_bytes: number;
+    storage_key?: string;
+    storage_backend?: string;
+    content_type?: string;
     extracted_guidance: Record<string, string>;
     uploaded_at: string;
   }[];
+  scan_results?: StockScanResultItem[];
+}
+
+export interface StockChecklistQuestion {
+  id: number;
+  category: string;
+  question: string;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface StockScanResultItem {
+  id: number;
+  question_id: number | null;
+  category: string;
+  question: string;
+  answer: string;
+  verdict: "Pass" | "Watch" | "Flag";
+  confidence_pct: number;
+  sources: string[];
+  scanned_at: string;
+}
+
+export interface StockMasterItem {
+  id: number;
+  ticker: string;
+  company_name: string;
+  sector: string;
+  country: string;
+  exchange: string;
+  currency: string;
+  scale_unit: string;
+  current_price: number;
+  diluted_shares_cr: number;
+  base_revenue_cr: number;
+  revenue_growth_pct: number;
+  ebitda_margin_pct: number;
+  fcff_conversion_pct: number;
+  pat_margin_pct: number;
+  net_cash_cr: number;
+  wacc_pct: number;
+  terminal_growth_pct: number;
+  exit_pe_multiple: number;
+  debt_to_equity: number;
+  roce_pct: number;
+  roe_pct: number;
+  pe_ratio: number;
+  ev_to_ebitda: number;
+  ev_cr: number;
+  maint_capex_cr: number;
+  thesis_summary: string;
+  key_risks: string;
+  updated_at: string;
+}
+
+export interface SectorMasterItem {
+  id: number;
+  name: string;
+  description: string;
+  benchmark_pe: number;
+  benchmark_roce_pct: number;
+  benchmark_ebitda_margin_pct: number;
+  stock_count: number;
+  created_at: string;
 }
 
 export interface MilestoneItem {
@@ -445,6 +570,8 @@ export interface PortfolioHolding {
   notes: string;
   account_id?: number | null;
   account?: AccountSummary | null;
+  family_member_id?: number | null;
+  family_member?: FamilyMemberSummary | null;
 }
 
 export interface PortfolioResponse {
@@ -482,6 +609,8 @@ export interface DebtWaterfallItem {
   notes: string;
   account_id?: number | null;
   account?: AccountSummary | null;
+  family_member_id?: number | null;
+  family_member?: FamilyMemberSummary | null;
 }
 
 export interface DebtResponse {
@@ -550,6 +679,8 @@ export interface GoldHolding {
   notes: string;
   account_id?: number | null;
   account?: AccountSummary | null;
+  family_member_id?: number | null;
+  family_member?: FamilyMemberSummary | null;
   updated_at: string;
 }
 
@@ -606,6 +737,8 @@ export interface PropertyHolding {
   notes: string;
   account_id?: number | null;
   account?: AccountSummary | null;
+  family_member_id?: number | null;
+  family_member?: FamilyMemberSummary | null;
   updated_at: string;
 }
 
@@ -663,6 +796,8 @@ export interface VehicleHolding {
   notes: string;
   account_id?: number | null;
   account?: AccountSummary | null;
+  family_member_id?: number | null;
+  family_member?: FamilyMemberSummary | null;
   updated_at: string;
 }
 
@@ -692,6 +827,7 @@ export interface VehiclesResponse {
 }
 
 export const TOKEN_STORAGE_KEY = "trueyield_access_token";
+export const ACTIVE_CLIENT_STORAGE_KEY = "trueyield_active_client_id";
 
 export function getApiBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
@@ -703,6 +839,8 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const token =
     typeof window !== "undefined" ? window.localStorage.getItem(TOKEN_STORAGE_KEY) : null;
+  const activeClientId =
+    typeof window !== "undefined" ? window.localStorage.getItem(ACTIVE_CLIENT_STORAGE_KEY) : null;
   const headers = new Headers(options.headers);
   if (!headers.has("Content-Type") && options.body) {
     headers.set("Content-Type", "application/json");
@@ -712,6 +850,9 @@ export async function apiRequest<T>(
   }
   if (token && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${token}`);
+  }
+  if (activeClientId && !headers.has("X-Client-Id")) {
+    headers.set("X-Client-Id", activeClientId);
   }
 
   const res = await fetch(`${getApiBaseUrl()}${path}`, {
@@ -756,6 +897,21 @@ export const api = {
     }),
   logout: () => apiRequest<{ message: string }>("/api/v1/auth/logout", { method: "POST" }),
   me: () => apiRequest<UserInfo>("/api/v1/auth/me"),
+  updateMe: (payload: {
+    full_name?: string;
+    email?: string;
+    phone?: string;
+    city?: string;
+  }) =>
+    apiRequest<UserInfo>("/api/v1/auth/me", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  resetPassword: (payload: { current_password: string; new_password: string }) =>
+    apiRequest<{ message: string }>("/api/v1/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   getClientConfig: () => apiRequest<ClientProfile>("/api/v1/auth/profile"),
   updateClientConfig: (payload: {
     equity_hurdle_pct?: number;
@@ -772,20 +928,64 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+  listClients: () => apiRequest<ClientSummary[]>("/api/v1/auth/clients"),
   provisionClient: (payload: {
     email: string;
     full_name: string;
     password: string;
+    phone?: string;
     city: string;
     risk_profile: string;
     tax_bracket_pct: number;
     fd_benchmark_pct: number;
     equity_hurdle_pct: number;
   }) =>
-    apiRequest("/api/v1/auth/clients", {
+    apiRequest<ClientSummary>("/api/v1/auth/clients", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  updateClient: (
+    clientId: number,
+    payload: {
+      full_name?: string;
+      email?: string;
+      phone?: string;
+      city?: string;
+      risk_profile?: string;
+      tax_bracket_pct?: number;
+      fd_benchmark_pct?: number;
+      equity_hurdle_pct?: number;
+      is_active?: boolean;
+      new_password?: string;
+    }
+  ) =>
+    apiRequest<ClientSummary>(`/api/v1/auth/clients/${clientId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteClient: (clientId: number) =>
+    apiRequest<void>(`/api/v1/auth/clients/${clientId}`, { method: "DELETE" }),
+  listAdvisors: () => apiRequest<AdvisorSummary[]>("/api/v1/auth/advisors"),
+  createAdvisor: (payload: { full_name: string; email: string; password: string }) =>
+    apiRequest<AdvisorSummary>("/api/v1/auth/advisors", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateAdvisor: (
+    advisorId: number,
+    payload: {
+      full_name?: string;
+      email?: string;
+      is_active?: boolean;
+      new_password?: string;
+    }
+  ) =>
+    apiRequest<AdvisorSummary>(`/api/v1/auth/advisors/${advisorId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteAdvisor: (advisorId: number) =>
+    apiRequest<void>(`/api/v1/auth/advisors/${advisorId}`, { method: "DELETE" }),
 
   // Findings (Scoped to client)
   listFindings: () => apiRequest<FDAuditFinding[]>("/api/v1/fd-test/findings"),
@@ -864,11 +1064,78 @@ export const api = {
     }),
   uploadAnnualReport: (
     thesisId: number,
-    payload: { filename: string; doc_type: string; content_text: string }
+    payload: {
+      filename: string;
+      doc_type: string;
+      content_text?: string;
+      content_base64?: string;
+      content_type?: string;
+    }
   ) =>
     apiRequest<EquityThesisData>(`/api/v1/value-investing/theses/${thesisId}/documents`, {
       method: "POST",
       body: JSON.stringify(payload),
+    }),
+  deleteAnnualReport: (thesisId: number, docId: number) =>
+    apiRequest<void>(`/api/v1/value-investing/theses/${thesisId}/documents/${docId}`, {
+      method: "DELETE",
+    }),
+  getAnnualReportDownloadUrl: (thesisId: number, docId: number) =>
+    `${getApiBaseUrl()}/api/v1/value-investing/theses/${thesisId}/documents/${docId}/download`,
+  listChecklistQuestions: () =>
+    apiRequest<StockChecklistQuestion[]>("/api/v1/value-investing/checklist"),
+  createChecklistQuestion: (payload: { category: string; question: string }) =>
+    apiRequest<StockChecklistQuestion>("/api/v1/value-investing/checklist", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateChecklistQuestion: (
+    id: number,
+    payload: Partial<Pick<StockChecklistQuestion, "category" | "question" | "is_active">>
+  ) =>
+    apiRequest<StockChecklistQuestion>(`/api/v1/value-investing/checklist/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteChecklistQuestion: (id: number) =>
+    apiRequest<void>(`/api/v1/value-investing/checklist/${id}`, {
+      method: "DELETE",
+    }),
+  scanStock: (thesisId: number) =>
+    apiRequest<EquityThesisData>(`/api/v1/value-investing/theses/${thesisId}/scan`, {
+      method: "POST",
+    }),
+  listStockMaster: () => apiRequest<StockMasterItem[]>("/api/v1/value-investing/master"),
+  createStockMaster: (payload: Omit<StockMasterItem, "id" | "updated_at">) =>
+    apiRequest<StockMasterItem>("/api/v1/value-investing/master", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateStockMaster: (id: number, payload: Partial<StockMasterItem>) =>
+    apiRequest<StockMasterItem>(`/api/v1/value-investing/master/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteStockMaster: (id: number) =>
+    apiRequest<void>(`/api/v1/value-investing/master/${id}`, {
+      method: "DELETE",
+    }),
+  listSectorMaster: () => apiRequest<SectorMasterItem[]>("/api/v1/value-investing/sectors"),
+  createSectorMaster: (
+    payload: Omit<SectorMasterItem, "id" | "stock_count" | "created_at">
+  ) =>
+    apiRequest<SectorMasterItem>("/api/v1/value-investing/sectors", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateSectorMaster: (id: number, payload: Partial<SectorMasterItem>) =>
+    apiRequest<SectorMasterItem>(`/api/v1/value-investing/sectors/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteSectorMaster: (id: number) =>
+    apiRequest<void>(`/api/v1/value-investing/sectors/${id}`, {
+      method: "DELETE",
     }),
 
   // Module 2: Real Estate
@@ -1130,6 +1397,7 @@ export const api = {
     encryption_version: string;
     has_credentials: boolean;
     has_nominee: boolean;
+    family_member_id?: number | null;
   }) =>
     apiRequest<AccountRecord>("/api/v1/accounts", {
       method: "POST",
@@ -1149,6 +1417,7 @@ export const api = {
       encryption_version: string;
       has_credentials: boolean;
       has_nominee: boolean;
+      family_member_id: number | null;
     }>
   ) =>
     apiRequest<AccountRecord>(`/api/v1/accounts/${id}`, {
@@ -1178,4 +1447,38 @@ export const api = {
     apiRequest<void>(`/api/v1/accounts/${accountId}/documents/${docId}`, {
       method: "DELETE",
     }),
+
+  // Family Members
+  listFamilyMembers: () => apiRequest<FamilyMemberRecord[]>("/api/v1/family-members"),
+  createFamilyMember: (payload: {
+    full_name: string;
+    relationship: FamilyRelationship;
+    email?: string;
+    phone?: string;
+    pan_masked?: string;
+    tax_bracket_pct?: number;
+    notes?: string;
+  }) =>
+    apiRequest<FamilyMemberRecord>("/api/v1/family-members", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateFamilyMember: (
+    id: number,
+    payload: Partial<{
+      full_name: string;
+      relationship: FamilyRelationship;
+      email: string;
+      phone: string;
+      pan_masked: string;
+      tax_bracket_pct: number;
+      notes: string;
+    }>
+  ) =>
+    apiRequest<FamilyMemberRecord>(`/api/v1/family-members/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteFamilyMember: (id: number) =>
+    apiRequest<void>(`/api/v1/family-members/${id}`, { method: "DELETE" }),
 };

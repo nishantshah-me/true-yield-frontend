@@ -327,6 +327,52 @@ export function formatINR(value: number, compact = false): string {
   return `${sign}₹${Math.round(abs).toLocaleString("en-IN")}`;
 }
 
+export function getCurrencySymbol(currency = "INR"): string {
+  switch (currency.toUpperCase()) {
+    case "USD":
+      return "$";
+    case "GBP":
+      return "£";
+    case "EUR":
+      return "€";
+    default:
+      return "₹";
+  }
+}
+
+export function formatStockPrice(value: number, currency = "INR"): string {
+  const sym = getCurrencySymbol(currency);
+  const abs = Math.abs(value);
+  const sign = value < 0 ? "-" : "";
+  const isIntl = currency.toUpperCase() !== "INR";
+  const locale = isIntl ? "en-US" : "en-IN";
+  const formatted = abs.toLocaleString(locale, {
+    minimumFractionDigits: isIntl ? 2 : abs < 1000 ? 2 : 0,
+    maximumFractionDigits: 2,
+  });
+  return `${sign}${sym}${formatted}`;
+}
+
+export function formatStockScale(
+  value: number,
+  currency = "INR",
+  scaleUnit = "Cr"
+): string {
+  const sym = getCurrencySymbol(currency);
+  const abs = Math.abs(value);
+  const sign = value < 0 ? "-" : "";
+  if (scaleUnit === "B") {
+    return `${sign}${sym}${abs.toLocaleString("en-US", { maximumFractionDigits: 2 })} B`;
+  }
+  if (scaleUnit === "M") {
+    if (abs >= 1000) {
+      return `${sign}${sym}${(abs / 1000).toLocaleString("en-US", { maximumFractionDigits: 2 })} B`;
+    }
+    return `${sign}${sym}${abs.toLocaleString("en-US", { maximumFractionDigits: 1 })} M`;
+  }
+  return `${sign}${sym}${Math.round(abs).toLocaleString("en-IN")} Cr`;
+}
+
 export function formatPct(value: number, decimals = 2, showSign = false): string {
   const prefix = showSign && value > 0 ? "+" : "";
   return `${prefix}${value.toFixed(decimals)}%`;

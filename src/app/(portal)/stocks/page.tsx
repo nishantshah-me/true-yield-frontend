@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Briefcase,
   Eye,
   Plus,
+  ScanSearch,
   Search,
   ShieldCheck,
   Target,
@@ -17,6 +19,7 @@ import {
 import { toast } from "sonner";
 
 import { AccountLinkSelect, LinkedAccountBadge } from "@/components/account-link-select";
+import { FamilyMemberBadge, FamilyMemberSelect } from "@/components/family-member-select";
 import { KpiCard } from "@/components/kpi-card";
 
 import { Badge } from "@/components/ui/badge";
@@ -41,8 +44,21 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { api, type EquityThesisData } from "@/lib/api";
-import { formatINR, formatPct } from "@/lib/finance-math";
+import { api, type EquityThesisData, type SectorMasterItem, type StockMasterItem } from "@/lib/api";
+import {
+  formatPct,
+  formatStockPrice,
+  getCurrencySymbol,
+} from "@/lib/finance-math";
+
+const MARKET_PRESETS = [
+  { label: "India · NSE (₹ / Cr)", country: "India", exchange: "NSE", currency: "INR", scale_unit: "Cr" },
+  { label: "India · BSE (₹ / Cr)", country: "India", exchange: "BSE", currency: "INR", scale_unit: "Cr" },
+  { label: "USA · NASDAQ ($ / M)", country: "USA", exchange: "NASDAQ", currency: "USD", scale_unit: "M" },
+  { label: "USA · NYSE ($ / M)", country: "USA", exchange: "NYSE", currency: "USD", scale_unit: "M" },
+  { label: "UK · LSE (£ / M)", country: "UK", exchange: "LSE", currency: "GBP", scale_unit: "M" },
+  { label: "EU · EUR (€ / M)", country: "EU", exchange: "EURONEXT", currency: "EUR", scale_unit: "M" },
+];
 
 type StatusFilter = "All" | "Invested" | "Watchlist";
 type ValuationFilter = "All" | "Undervalued" | "Fair Value" | "Overvalued";
@@ -52,6 +68,10 @@ const DEFAULT_FORM = {
   ticker: "",
   company_name: "",
   sector: "Industrials",
+  country: "India",
+  exchange: "NSE",
+  currency: "INR",
+  scale_unit: "Cr",
   status: "Invested" as "Invested" | "Watchlist",
   shares_owned: 100,
   in_circle_of_competence: true,
@@ -65,6 +85,7 @@ const DEFAULT_FORM = {
   thesis_summary: "",
   key_risks: "",
   account_id: null as number | null,
+  family_member_id: null as number | null,
 };
 
 function formatShares(shares: number): string {
@@ -99,7 +120,12 @@ function getVerdictBadgeClass(label: string, action: string): string {
 }
 
 export default function StocksPage() {
+  const router = useRouter();
   const [stocks, setStocks] = React.useState<EquityThesisData[]>([]);
+  const [masterStocks, setMasterStocks] = React.useState<StockMasterItem[]>([]);
+  const [sectorOptions, setSectorOptions] = React.useState<SectorMasterItem[]>([]);
+  const [selectedMasterId, setSelectedMasterId] = React.useState<string>("");
+  const [scanningId, setScanningId] = React.useState<number | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("All");
   const [valuationFilter, setValuationFilter] = React.useState<ValuationFilter>("All");
@@ -125,12 +151,40 @@ export default function StocksPage() {
   }, [loadStocks]);
 
   const openAddModal = (mode: "Invested" | "Watchlist") => {
+    setSelectedMasterId("");
     setForm({
       ...DEFAULT_FORM,
       status: mode,
       shares_owned: mode === "Invested" ? 100 : 0,
     });
     setAddOpen(true);
+    void api.listStockMaster().then(setMasterStocks).catch(() => {});
+    void api.listSectorMaster().then(setSectorOptions).catch(() => {});
+  };
+
+  const handlePickMaster = (masterIdStr: string) => {
+    setSelectedMasterId(masterIdStr);
+    const m = masterStocks.find((item) => String(item.id) === masterIdStr);
+    if (!m) return;
+    setForm((prev) => ({
+      ...prev,
+      ticker: m.ticker,
+      company_name: m.company_name,
+      sector: m.sector,
+      country: m.country,
+      exchange: m.exchange,
+      currency: m.currency,
+      scale_unit: m.scale_unit,
+      current_price: m.current_price,
+      diluted_shares_cr: m.diluted_shares_cr,
+      base_revenue_cr: m.base_revenue_cr,
+      revenue_growth_pct: m.revenue_growth_pct,
+      ebitda_margin_pct: m.ebitda_margin_pct,
+      wacc_pct: m.wacc_pct,
+      exit_pe_multiple: m.exit_pe_multiple,
+      thesis_summary: m.thesis_summary,
+      key_risks: m.key_risks,
+    }));
   };
 
   const filtered = React.useMemo(() => {
@@ -194,6 +248,10 @@ export default function StocksPage() {
         ticker: form.ticker.trim().toUpperCase(),
         company_name: form.company_name.trim(),
         sector: form.sector.trim() || "Industrials",
+        country: form.country,
+        exchange: form.exchange,
+        currency: form.currency,
+        scale_unit: form.scale_unit,
         status: form.status,
         shares_owned: form.status === "Invested" ? form.shares_owned : 0,
         in_circle_of_competence: form.in_circle_of_competence,
@@ -209,6 +267,7 @@ export default function StocksPage() {
         thesis_summary: form.thesis_summary.trim(),
         key_risks: form.key_risks.trim(),
         account_id: form.account_id,
+        family_member_id: form.family_member_id,
       });
       toast.success(
         form.status === "Invested"
@@ -232,6 +291,19 @@ export default function StocksPage() {
       toast.success(`${stock.ticker} removed from Stocks`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to remove stock");
+    }
+  };
+
+  const handleScanStock = async (stock: EquityThesisData) => {
+    setScanningId(stock.id);
+    try {
+      await api.scanStock(stock.id);
+      toast.success(`AI Checklist Scan completed for ${stock.ticker}`);
+      router.push(`/value-investing?id=${stock.id}#section-scan`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to scan stock");
+    } finally {
+      setScanningId(null);
     }
   };
 
@@ -430,8 +502,16 @@ export default function StocksPage() {
                             </span>
                             <span>·</span>
                             <span>{s.sector}</span>
+                            {(s.currency && s.currency !== "INR") && (
+                              <Badge variant="outline" className="text-[9px] px-1 py-0 font-mono">
+                                {s.country} · {s.currency}
+                              </Badge>
+                            )}
                           </div>
-                          {s.account && <LinkedAccountBadge account={s.account} className="mt-1" />}
+                          <div className="flex flex-wrap items-center gap-1">
+                            {s.account && <LinkedAccountBadge account={s.account} className="mt-1" />}
+                            <FamilyMemberBadge member={s.family_member} className="mt-1" />
+                          </div>
                         </Link>
                       </TableCell>
                       <TableCell className="font-sans">
@@ -458,8 +538,8 @@ export default function StocksPage() {
                           {formatPct(s.valuation.margin_of_safety_pct, 1, true)}
                         </div>
                         <div className="text-[10px] text-muted-foreground">
-                          IV₀ {formatINR(s.valuation.intrinsic_value_today)} vs{" "}
-                          {formatINR(s.current_price)}
+                          IV₀ {formatStockPrice(s.valuation.intrinsic_value_today, s.currency)} vs{" "}
+                          {formatStockPrice(s.current_price, s.currency)}
                         </div>
                       </TableCell>
                       <TableCell className="font-sans">
@@ -514,6 +594,17 @@ export default function StocksPage() {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="inline-flex items-center gap-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2 text-xs"
+                            disabled={scanningId === s.id}
+                            onClick={() => void handleScanStock(s)}
+                          >
+                            <ScanSearch className="size-3" />
+                            {scanningId === s.id ? "Scanning..." : "Scan"}
+                          </Button>
                           <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs">
                             <Link href={`/value-investing?id=${s.id}`}>
                               Detail
@@ -554,6 +645,27 @@ export default function StocksPage() {
             </SheetDescription>
           </SheetHeader>
         <form onSubmit={handleAddStock} className="space-y-3">
+          {masterStocks.length > 0 && (
+            <div className="space-y-1 rounded-lg border bg-muted/30 p-2.5">
+              <Label htmlFor="master-quickfill" className="text-[11px] font-semibold">
+                Quick-Fill from Stocks Master (saves re-typing across clients)
+              </Label>
+              <select
+                id="master-quickfill"
+                value={selectedMasterId}
+                onChange={(e) => handlePickMaster(e.target.value)}
+                className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+              >
+                <option value="">-- Select from Stocks Master or enter new below --</option>
+                {masterStocks.map((m) => (
+                  <option key={m.id} value={String(m.id)}>
+                    {m.ticker} — {m.company_name} ({m.country} · {m.currency}/{m.scale_unit})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {/* Two-way mode toggle */}
           <div className="grid grid-cols-2 gap-2 rounded-lg border bg-muted/40 p-1">
             <button
@@ -638,10 +750,16 @@ export default function StocksPage() {
               <Label htmlFor="stock-sector">Sector</Label>
               <Input
                 id="stock-sector"
+                list="stock-sector-datalist"
                 placeholder="e.g., FMCG & Diversified"
                 value={form.sector}
                 onChange={(e) => setForm({ ...form, sector: e.target.value })}
               />
+              <datalist id="stock-sector-datalist">
+                {sectorOptions.map((sec) => (
+                  <option key={sec.id} value={sec.name} />
+                ))}
+              </datalist>
             </div>
           </div>
 
@@ -651,6 +769,12 @@ export default function StocksPage() {
             value={form.account_id}
             onChange={(accountId) => setForm({ ...form, account_id: accountId })}
             preferredTypes={["Demat"]}
+          />
+
+          <FamilyMemberSelect
+            id="stock-family-member"
+            value={form.family_member_id}
+            onChange={(memberId) => setForm({ ...form, family_member_id: memberId })}
           />
 
           <label className="flex cursor-pointer items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
@@ -663,18 +787,53 @@ export default function StocksPage() {
             <span className="font-medium">Within our Circle of Competence</span>
           </label>
 
+          <div className="space-y-1">
+            <Label>Country, Currency &amp; Scale</Label>
+            <select
+              value={
+                MARKET_PRESETS.find(
+                  (p) =>
+                    p.country === form.country &&
+                    p.exchange === form.exchange &&
+                    p.currency === form.currency
+                )?.label ?? MARKET_PRESETS[0].label
+              }
+              onChange={(e) => {
+                const p = MARKET_PRESETS.find((x) => x.label === e.target.value);
+                if (p) {
+                  setForm((prev) => ({
+                    ...prev,
+                    country: p.country,
+                    exchange: p.exchange,
+                    currency: p.currency,
+                    scale_unit: p.scale_unit,
+                  }));
+                }
+              }}
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs"
+            >
+              {MARKET_PRESETS.map((p) => (
+                <option key={p.label} value={p.label}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="pt-1">
             <p className="mb-2 text-[11px] font-medium text-muted-foreground">
-              Business valuation inputs (used to compute Undervalued / Fair Value / Overvalued)
+              Business valuation inputs ({form.currency} · numbers in {form.scale_unit})
             </p>
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1">
-                <Label htmlFor="stock-cmp">Current Price (₹)</Label>
+                <Label htmlFor="stock-cmp">
+                  Current Price ({getCurrencySymbol(form.currency)})
+                </Label>
                 <Input
                   id="stock-cmp"
                   type="number"
                   min={0.01}
-                  step="0.05"
+                  step="0.01"
                   required
                   className="font-mono"
                   value={form.current_price}
@@ -682,7 +841,7 @@ export default function StocksPage() {
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="stock-shares">Total Shares (Cr)</Label>
+                <Label htmlFor="stock-shares">Total Shares ({form.scale_unit})</Label>
                 <Input
                   id="stock-shares"
                   type="number"
@@ -695,7 +854,9 @@ export default function StocksPage() {
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="stock-revenue">Revenue (₹ Cr)</Label>
+                <Label htmlFor="stock-revenue">
+                  Revenue ({getCurrencySymbol(form.currency)} {form.scale_unit})
+                </Label>
                 <Input
                   id="stock-revenue"
                   type="number"

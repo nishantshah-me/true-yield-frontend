@@ -9,14 +9,18 @@ import {
   Building2,
   Calculator,
   Car,
+  Check,
   ChevronRight,
+  ChevronsUpDown,
   Coins,
   Compass,
   CreditCard,
+  Database,
   FolderKanban,
   Gem,
   Home,
   Landmark,
+  Layers,
   LayoutDashboard,
   LogOut,
   Percent,
@@ -30,6 +34,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { toast } from "sonner";
+
+import { useAuth } from "@/components/auth-provider";
 import { useBlueprint } from "@/components/blueprint-provider";
 import { SearchForm } from "@/components/search-form";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +45,14 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Sidebar,
   SidebarContent,
@@ -134,9 +149,19 @@ export const PORTAL_NAV_GROUPS: PortalNavGroup[] = [
     title: "Others",
     items: [
       { href: "/others", label: "Others", icon: FolderKanban, module: "PPF/NPS" },
+      { href: "/stocks-master", label: "Stocks Master", icon: Database, module: "Master" },
+      { href: "/sector-master", label: "Sector Master", icon: Layers, module: "Master" },
     ],
   },
 ];
+
+const GROUP_ICON_COLORS: Record<string, string> = {
+  Overview: "text-emerald-600 dark:text-emerald-400",
+  "Assets & Holdings": "text-teal-600 dark:text-teal-400",
+  Liabilities: "text-rose-600 dark:text-rose-400",
+  "Tools & Config": "text-indigo-600 dark:text-indigo-400",
+  Others: "text-amber-600 dark:text-amber-400",
+};
 
 export const PORTAL_NAV_ITEMS: PortalNavItem[] = PORTAL_NAV_GROUPS.flatMap((group) => group.items);
 
@@ -192,20 +217,23 @@ interface AppSidebarProps {
   onLogout: () => void;
 }
 
+function getInitials(name: string): string {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
 export function AppSidebar({ user, onProvisionClick, onLogout }: AppSidebarProps) {
   const pathname = usePathname();
+  const { clients, activeClientId, activeClient, setActiveClientId } = useAuth();
   const { enabled: blueprintOn, toggle: toggleBlueprint } = useBlueprint();
-  const { setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
   const [searchQuery, setSearchQuery] = React.useState("");
 
-  const initials = React.useMemo(() => {
-    return user.full_name
-      .split(" ")
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? "")
-      .join("");
-  }, [user.full_name]);
+  const initials = React.useMemo(() => getInitials(user.full_name), [user.full_name]);
 
   const filteredGroups = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -240,19 +268,100 @@ export function AppSidebar({ user, onProvisionClick, onLogout }: AppSidebarProps
       <SidebarHeader className="gap-2 border-b border-sidebar-border pb-3">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild tooltip="TrueYield OS">
-              <Link href="/dashboard" onClick={() => setOpenMobile(false)}>
-                <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                  <Compass className="size-4" />
-                </div>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-bold tracking-tight">TrueYield OS</span>
-                  <span className="truncate text-[10px] uppercase tracking-wider text-muted-foreground">
-                    Private Advisory Portal
-                  </span>
-                </div>
-              </Link>
-            </SidebarMenuButton>
+            {user.role === "advisor" ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <SidebarMenuButton
+                    size="lg"
+                    tooltip={activeClient ? `Client: ${activeClient.full_name}` : "Switch Client"}
+                    className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                  >
+                    <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-600 to-teal-600 text-white shadow-xs">
+                      <Compass className="size-4" />
+                    </div>
+                    <div className="grid flex-1 text-left text-sm leading-tight">
+                      <span className="truncate font-bold tracking-tight">TrueYield OS</span>
+                      <span className="truncate text-[10px] uppercase tracking-wider text-muted-foreground">
+                        {activeClient ? activeClient.full_name : "Private Advisory Portal"}
+                      </span>
+                    </div>
+                    <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
+                  </SidebarMenuButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  className="w-(--radix-dropdown-menu-trigger-width) min-w-60 rounded-lg"
+                  align="start"
+                  side={isMobile ? "bottom" : "right"}
+                  sideOffset={4}
+                >
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">
+                    Clients
+                  </DropdownMenuLabel>
+                  {clients.length === 0 ? (
+                    <DropdownMenuItem disabled className="text-xs text-muted-foreground">
+                      No clients provisioned yet
+                    </DropdownMenuItem>
+                  ) : (
+                    clients.map((client) => {
+                      const isSelected = client.id === activeClientId;
+                      return (
+                        <DropdownMenuItem
+                          key={client.id}
+                          onSelect={() => {
+                            if (client.id !== activeClientId) {
+                              setActiveClientId(client.id);
+                              toast.success(`Switched to ${client.full_name}`);
+                            }
+                            setOpenMobile(false);
+                          }}
+                          className="gap-2 p-2"
+                        >
+                          <div className="flex size-6 shrink-0 items-center justify-center rounded-sm border bg-muted text-[10px] font-semibold">
+                            {getInitials(client.full_name) || "CL"}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-sm font-medium">{client.full_name}</div>
+                            <div className="truncate font-mono text-[10px] text-muted-foreground">
+                              {client.client_code} · {client.city}
+                            </div>
+                          </div>
+                          {isSelected && <Check className="ml-auto size-4 shrink-0 text-primary" />}
+                        </DropdownMenuItem>
+                      );
+                    })
+                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setOpenMobile(false);
+                      onProvisionClick();
+                    }}
+                    className="gap-2 p-2"
+                  >
+                    <div className="flex size-6 items-center justify-center rounded-md border bg-background">
+                      <UserPlus className="size-3.5" />
+                    </div>
+                    <div className="font-medium text-muted-foreground">
+                      Provision Client Offline
+                    </div>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <SidebarMenuButton size="lg" asChild tooltip="TrueYield OS">
+                <Link href="/dashboard" onClick={() => setOpenMobile(false)}>
+                  <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-600 to-teal-600 text-white shadow-xs">
+                    <Compass className="size-4" />
+                  </div>
+                  <div className="grid flex-1 text-left text-sm leading-tight">
+                    <span className="truncate font-bold tracking-tight">TrueYield OS</span>
+                    <span className="truncate text-[10px] uppercase tracking-wider text-muted-foreground">
+                      Private Advisory Portal
+                    </span>
+                  </div>
+                </Link>
+              </SidebarMenuButton>
+            )}
           </SidebarMenuItem>
         </SidebarMenu>
         <SearchForm query={searchQuery} onQueryChange={setSearchQuery} />
@@ -300,7 +409,7 @@ export function AppSidebar({ user, onProvisionClick, onLogout }: AppSidebarProps
                                     isActive={hasActiveSub}
                                     tooltip={item.label}
                                   >
-                                    <Icon />
+                                    <Icon className={hasActiveSub ? undefined : GROUP_ICON_COLORS[group.title]} />
                                     <span>{item.label}</span>
                                     <ChevronRight className="ml-auto size-3.5 transition-transform group-data-[state=open]/subcollapsible:rotate-90" />
                                   </SidebarMenuButton>
@@ -341,7 +450,7 @@ export function AppSidebar({ user, onProvisionClick, onLogout }: AppSidebarProps
                               className="pr-14 group-data-[collapsible=icon]:pr-2"
                             >
                               <Link href={item.href} onClick={() => setOpenMobile(false)}>
-                                <Icon />
+                                <Icon className={active ? undefined : GROUP_ICON_COLORS[group.title]} />
                                 <span>{item.label}</span>
                               </Link>
                             </SidebarMenuButton>
@@ -369,9 +478,9 @@ export function AppSidebar({ user, onProvisionClick, onLogout }: AppSidebarProps
       <SidebarSeparator />
 
       <SidebarFooter>
-        <div className="flex items-center gap-2.5 rounded-lg bg-secondary/70 p-2 text-xs group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0">
+        <div className="flex items-center gap-2.5 rounded-lg border border-emerald-500/20 bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-sky-500/10 p-2 text-xs group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0">
           <div
-            className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
+            className="flex size-8 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-emerald-600 to-teal-600 font-semibold text-white shadow-xs"
             title={user.full_name}
           >
             {initials || "TY"}

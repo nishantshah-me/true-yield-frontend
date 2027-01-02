@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 
 export type KpiTrendTone = "positive" | "negative" | "warning" | "neutral";
 export type KpiTrendDirection = "up" | "down" | "none";
+export type KpiAccent = "emerald" | "blue" | "rose" | "amber" | "violet";
 
 export interface KpiCardBadge {
   text: string;
@@ -15,12 +16,34 @@ export interface KpiCardProps {
   label: string;
   value: React.ReactNode;
   icon: React.ReactNode;
+  accent?: KpiAccent;
   badge?: KpiCardBadge;
   subtitle?: React.ReactNode;
   footerAction?: React.ReactNode;
   valueClassName?: string;
   className?: string;
 }
+
+const ACCENT_CARD_CLASSES: Record<KpiAccent, string> = {
+  emerald:
+    "border-t-2 border-t-emerald-500 bg-gradient-to-br from-emerald-50/60 via-card to-card dark:from-emerald-950/25 dark:via-card dark:to-card",
+  blue:
+    "border-t-2 border-t-blue-500 bg-gradient-to-br from-blue-50/60 via-card to-card dark:from-blue-950/25 dark:via-card dark:to-card",
+  rose:
+    "border-t-2 border-t-rose-500 bg-gradient-to-br from-rose-50/60 via-card to-card dark:from-rose-950/25 dark:via-card dark:to-card",
+  amber:
+    "border-t-2 border-t-amber-500 bg-gradient-to-br from-amber-50/60 via-card to-card dark:from-amber-950/25 dark:via-card dark:to-card",
+  violet:
+    "border-t-2 border-t-violet-500 bg-gradient-to-br from-violet-50/60 via-card to-card dark:from-violet-950/25 dark:via-card dark:to-card",
+};
+
+const ACCENT_ICON_CLASSES: Record<KpiAccent, string> = {
+  emerald: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300",
+  blue: "bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300",
+  rose: "bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300",
+  amber: "bg-amber-100 text-amber-700 dark:bg-amber-950/80 dark:text-amber-300",
+  violet: "bg-violet-100 text-violet-700 dark:bg-violet-950/80 dark:text-violet-300",
+};
 
 const TONE_CLASSES: Record<KpiTrendTone, string> = {
   positive:
@@ -52,6 +75,7 @@ export function KpiCard({
   label,
   value,
   icon,
+  accent = "emerald",
   badge,
   subtitle,
   footerAction,
@@ -65,14 +89,18 @@ export function KpiCard({
     <div
       data-slot="kpi-card"
       className={cn(
-        "flex h-full flex-col justify-between gap-5 rounded-2xl border border-black/[0.06] bg-card px-5 py-5 text-card-foreground shadow-[0_1px_2px_rgba(0,0,0,0.03),0_6px_16px_-8px_rgba(0,0,0,0.08)] dark:border-border dark:shadow-none",
+        "flex h-full flex-col justify-between gap-5 rounded-2xl border border-border/80 px-5 py-5 text-card-foreground shadow-[0_1px_2px_rgba(0,0,0,0.03),0_6px_16px_-8px_rgba(0,0,0,0.08)] dark:shadow-none",
+        ACCENT_CARD_CLASSES[accent],
         className
       )}
     >
       <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
-          className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#e9f5ef] text-[#0f7a53] dark:bg-emerald-950/60 dark:text-emerald-400 [&_svg]:size-[18px] [&_svg]:stroke-[1.9]"
+          className={cn(
+            "flex size-9 shrink-0 items-center justify-center rounded-xl [&_svg]:size-[18px] [&_svg]:stroke-[1.9]",
+            ACCENT_ICON_CLASSES[accent]
+          )}
         >
           {icon}
         </span>

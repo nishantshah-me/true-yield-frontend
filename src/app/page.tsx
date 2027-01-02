@@ -19,10 +19,10 @@ export default function PublicLandingPage() {
   return (
     <div className="min-h-screen bg-background">
       {/* Sticky top navbar */}
-      <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur-sm no-print">
+      <header className="sticky top-0 z-30 border-b border-primary/15 bg-card/85 backdrop-blur-md no-print">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+            <div className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-600 to-teal-600 text-white shadow-sm">
               <Compass className="size-4" />
             </div>
             <div>
@@ -30,7 +30,7 @@ export default function PublicLandingPage() {
                 <span className="text-sm font-bold tracking-tight text-foreground">
                   TrueYield OS
                 </span>
-                <Badge variant="secondary" className="hidden text-[10px] sm:inline-flex">
+                <Badge variant="secondary" className="hidden border border-primary/20 text-[10px] sm:inline-flex">
                   Master v3.0
                 </Badge>
               </div>
@@ -72,10 +72,10 @@ export default function PublicLandingPage() {
         {/* PublicLandingHero */}
         <section
           data-blueprint="<PublicLandingHero/>"
-          className="rounded-2xl border bg-card p-6 shadow-sm sm:p-8"
+          className="rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/90 via-teal-50/60 to-sky-50/80 p-6 shadow-sm sm:p-8 dark:border-emerald-800/50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-sky-950/40"
         >
           <div className="max-w-3xl space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-primary">
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
               <ShieldCheck className="size-3.5" />
               Tier 1 — Public Access · No Sign-Up Required
             </div>
@@ -95,9 +95,9 @@ export default function PublicLandingPage() {
         <FDLitmusEngine />
 
         {/* Two-tier Operating Model Footer Card */}
-        <section className="grid grid-cols-1 gap-4 rounded-2xl border bg-secondary/40 p-6 md:grid-cols-2">
+        <section className="grid grid-cols-1 gap-4 rounded-2xl border border-primary/15 bg-gradient-to-r from-emerald-50/60 via-card to-sky-50/60 p-6 md:grid-cols-2 dark:from-emerald-950/20 dark:via-card dark:to-sky-950/20">
           <div className="space-y-2">
-            <Badge variant="outline" className="border-primary/30 text-primary">
+            <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
               Tier 1 · Open Public Utility
             </Badge>
             <h2 className="text-lg font-semibold">FD Litmus Test &amp; Loan Audit</h2>
@@ -106,9 +106,9 @@ export default function PublicLandingPage() {
               plans, and consumer loans using exact post-cost, post-tax compounding math.
             </p>
           </div>
-          <div className="flex flex-col justify-between gap-3 rounded-xl border bg-card p-4">
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-blue-200/70 bg-card/90 p-4 shadow-xs dark:border-blue-800/40">
             <div className="space-y-1">
-              <Badge variant="secondary">Tier 2 · Offline Private Advisory</Badge>
+              <Badge variant="secondary" className="bg-blue-500/10 text-blue-700 dark:text-blue-300">Tier 2 · Offline Private Advisory</Badge>
               <h2 className="text-base font-semibold">Gated Client Wealth Portal</h2>
               <p className="text-xs text-muted-foreground">
                 No self-serve SaaS signup. After an offline advisory review, clients receive
